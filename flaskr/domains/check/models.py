@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Dict, List
 
 from sqlalchemy import DateTime
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import Float, Integer, and_
+from sqlalchemy import Float, Integer, and_, exists
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 
 from flaskr.core.base.models import BaseModel, mapped_foreign_key
@@ -46,12 +46,12 @@ class Check(BaseModel):
     products: Mapped[list["CheckProduct"]] = relationship(
         back_populates="check", cascade="all, delete-orphan"
     )
-    # orders given at the table since the check was opened; read-only
+    # orders of the table not yet billed by any check; read-only
     orders: Mapped[list["Order"]] = relationship(
         primaryjoin=lambda: and_(
             foreign(Order.table_id) == Check.table_id,
-            Order.created_at >= Check.created_at,
             Order.status != OrderStatus.CANCELLED,
+            ~exists().where(CheckProduct.order_id == Order.id),
         ),
         viewonly=True,
     )

@@ -130,3 +130,21 @@ class TestCheckService(BaseTestCase):
 
         assert result["total"] == 0.0
         assert result["products"] == []
+
+    def test_order_given_before_check_is_opened_is_shown(self):
+        with self.app.test_request_context():
+            order_id = self.seed_order()
+            check_id = self.open_check()
+            result = self.domain.get_by_id(item_id=check_id)
+
+        assert [p["order_id"] for p in result["products"]] == [order_id]
+        assert result["total"] == 80.0
+
+    def test_orders_of_paid_check_are_not_shown_on_next_check(self):
+        with self.app.test_request_context():
+            self.seed_order()
+            self.domain.update_check_status(self.open_check(), "paid")
+            db.session.expire_all()
+            result = self.domain.get_by_id(item_id=self.open_check())
+
+        assert result["products"] == []
