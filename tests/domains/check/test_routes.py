@@ -55,6 +55,7 @@ class TestCheckAPI(BaseTestCase):
         self.table_id = self.seed_table()
         self.water_id = self.seed_product(name="Su", price=30.0)
         self.kofte_id = self.seed_product(name="Köfte", price=180.0)
+        self.bread_id = self.seed_product(name="Ekmek", price=10.0)
 
     def get_auth_headers(
         self, username: str = "testadmin", password: str = "adminpass"
@@ -100,7 +101,10 @@ class TestCheckAPI(BaseTestCase):
         db.session.expire_all()
         return order.id
 
-    def open_check(self) -> int:
+    # a check can only be opened on a table with unbilled orders
+    def open_check(self, with_order: bool = True) -> int:
+        if with_order:
+            self.seed_order(self.bread_id, quantity=1)
         res = self.client.post(
             "/checks/",
             json={"table_id": self.table_id},
@@ -117,6 +121,8 @@ class TestCheckAPI(BaseTestCase):
 
     # POST /checks/
     def test_create_check_returns_201_and_occupies_table(self):
+        order_id = self.seed_order(self.kofte_id, quantity=1)
+
         res = self.client.post(
             "/checks/",
             json={"table_id": self.table_id},
@@ -127,9 +133,60 @@ class TestCheckAPI(BaseTestCase):
         data = res.json["data"]
         assert data["status"] == "open"
         assert data["closed_at"] is None
-        assert data["total"] == 0.0
-        assert data["products"] == []
+        assert data["total"] == 180.0
+        assert [p["order_id"] for p in data["products"]] == [order_id]
         assert db.session.get(Table, self.table_id).status == TableStatus.OCCUPIED
+
+    def test_create_check_without_orders_returns_400(self):
+        res = self.client.post(
+            "/checks/",
+            json={"table_id": self.table_id},
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 400
+        assert res.json["message"] == f"Table {self.table_id} has no orders"
+        assert db.session.get(Table, self.table_id).status == TableStatus.AVAILABLE
+
+    def test_create_check_with_only_cancelled_orders_returns_400(self):
+        self.seed_order(self.kofte_id, quantity=1, status=OrderStatus.CANCELLED)
+
+        res = self.client.post(
+            "/checks/",
+            json={"table_id": self.table_id},
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 400
+        assert res.json["message"] == f"Table {self.table_id} has no orders"
+
+    def test_create_check_when_orders_are_already_paid_returns_400(self):
+        check_id = self.open_check()
+        self.client.post(f"/checks/{check_id}/close", headers=self.get_auth_headers())
+
+        res = self.client.post(
+            "/checks/",
+            json={"table_id": self.table_id},
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 400
+        assert res.json["message"] == f"Table {self.table_id} has no orders"
+
+    def test_create_check_after_cancel_keeps_orders_on_table(self):
+        check_id = self.open_check()
+        self.client.post(f"/checks/{check_id}/cancel", headers=self.get_auth_headers())
+
+        res = self.client.post(
+            "/checks/",
+            json={"table_id": self.table_id},
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 201
+        assert [p["product_id"] for p in res.json["data"]["products"]] == [
+            self.bread_id
+        ]
 
     def test_create_check_when_table_has_open_check_returns_400(self):
         self.open_check()
@@ -146,6 +203,7 @@ class TestCheckAPI(BaseTestCase):
     def test_create_check_after_close_returns_201(self):
         check_id = self.open_check()
         self.client.post(f"/checks/{check_id}/close", headers=self.get_auth_headers())
+        self.seed_order(self.kofte_id, quantity=1)
 
         res = self.client.post(
             "/checks/",
@@ -162,7 +220,7 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 404
-        assert res.json["message"] == "Table 999 not found"
+        assert res.json["message"] == "Table not found: 999"
 
     def test_create_check_without_table_id_returns_400(self):
         res = self.client.post("/checks/", json={}, headers=self.get_auth_headers())
@@ -192,17 +250,15 @@ class TestCheckAPI(BaseTestCase):
 
         assert res.status_code == 201
         data = res.json["data"]
-        assert data["total"] == 60.0
-        assert data["products"] == [
-            {
-                "product_id": self.water_id,
-                "product_name": "Su",
-                "quantity": 2,
-                "unit_price": 30.0,
-                "source": "check",
-                "order_id": None,
-            }
-        ]
+        assert data["total"] == 70.0
+        assert data["products"][0] == {
+            "product_id": self.water_id,
+            "product_name": "Su",
+            "quantity": 2,
+            "unit_price": 30.0,
+            "source": "check",
+            "order_id": None,
+        }
 
     def test_add_same_product_increases_quantity(self):
         check_id = self.open_check()
@@ -210,8 +266,10 @@ class TestCheckAPI(BaseTestCase):
 
         res = self.add_product(check_id, self.water_id, quantity=1)
 
-        assert len(res.json["data"]["products"]) == 1
-        assert res.json["data"]["products"][0]["quantity"] == 3
+        check_products = [
+            p for p in res.json["data"]["products"] if p["source"] == "check"
+        ]
+        assert [p["quantity"] for p in check_products] == [3]
 
     def test_add_product_with_zero_quantity_returns_400(self):
         check_id = self.open_check()
@@ -229,13 +287,13 @@ class TestCheckAPI(BaseTestCase):
         res = self.add_product(check_id, 999)
 
         assert res.status_code == 404
-        assert res.json["message"] == "Product 999 not found"
+        assert res.json["message"] == "Product not found: 999"
 
     def test_add_product_to_unknown_check_returns_404(self):
         res = self.add_product(999, self.water_id)
 
         assert res.status_code == 404
-        assert res.json["message"] == "Check 999 not found"
+        assert res.json["message"] == "Check not found: 999"
 
     def test_add_product_to_paid_check_returns_409(self):
         check_id = self.open_check()
@@ -256,8 +314,8 @@ class TestCheckAPI(BaseTestCase):
 
         assert res.status_code == 200
         data = res.json["data"]
-        assert data["total"] == 420.0
-        assert data["products"][1] == {
+        assert data["total"] == 430.0
+        assert data["products"][2] == {
             "product_id": self.kofte_id,
             "product_name": "Köfte",
             "quantity": 2,
@@ -272,8 +330,10 @@ class TestCheckAPI(BaseTestCase):
 
         res = self.client.get(f"/checks/{check_id}", headers=self.get_auth_headers())
 
-        assert res.json["data"]["products"] == []
-        assert res.json["data"]["total"] == 0.0
+        assert [p["product_id"] for p in res.json["data"]["products"]] == [
+            self.bread_id
+        ]
+        assert res.json["data"]["total"] == 10.0
 
     def test_get_check_as_kitchen_staff_returns_200(self):
         check_id = self.open_check()
@@ -303,7 +363,7 @@ class TestCheckAPI(BaseTestCase):
 
         assert res.status_code == 200
         assert res.json["data"]["products"][0]["quantity"] == 5
-        assert res.json["data"]["total"] == 150.0
+        assert res.json["data"]["total"] == 160.0
 
     def test_update_product_with_zero_quantity_returns_400(self):
         check_id = self.open_check()
@@ -408,8 +468,8 @@ class TestCheckAPI(BaseTestCase):
         data = res.json["data"]
         assert data["status"] == "paid"
         assert data["closed_at"] is not None
-        assert data["total"] == 420.0
-        assert [p["source"] for p in data["products"]] == ["check", "order"]
+        assert data["total"] == 430.0
+        assert [p["source"] for p in data["products"]] == ["check", "order", "order"]
         assert db.session.get(Table, self.table_id).status == TableStatus.AVAILABLE
 
     def test_closed_check_ignores_later_price_changes(self):
@@ -421,8 +481,11 @@ class TestCheckAPI(BaseTestCase):
 
         res = self.client.get(f"/checks/{check_id}", headers=self.get_auth_headers())
 
-        assert res.json["data"]["total"] == 180.0
-        assert res.json["data"]["products"][0]["unit_price"] == 180.0
+        assert res.json["data"]["total"] == 190.0
+        kofte = next(
+            p for p in res.json["data"]["products"] if p["product_id"] == self.kofte_id
+        )
+        assert kofte["unit_price"] == 180.0
 
     def test_closed_check_orders_do_not_move_to_next_check(self):
         first_id = self.open_check()
@@ -432,7 +495,9 @@ class TestCheckAPI(BaseTestCase):
         second_id = self.open_check()
         res = self.client.get(f"/checks/{second_id}", headers=self.get_auth_headers())
 
-        assert res.json["data"]["products"] == []
+        assert [p["product_id"] for p in res.json["data"]["products"]] == [
+            self.bread_id
+        ]
 
     def test_close_paid_check_returns_409(self):
         check_id = self.open_check()

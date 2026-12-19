@@ -57,7 +57,10 @@ class TestCheckService(BaseTestCase):
         db.session.expire_all()
         return order.id
 
-    def open_check(self) -> int:
+    # a check can only be opened on a table with unbilled orders
+    def open_check(self, with_order: bool = True) -> int:
+        if with_order:
+            self.seed_order()
         return self.domain.create_new_check({"table_id": self.table_id})["id"]
 
     def test_create_new_check_occupies_table(self):
@@ -78,13 +81,21 @@ class TestCheckService(BaseTestCase):
             == f"Table {self.table_id} already has an open check"
         )
 
+    def test_create_new_check_without_orders_raises_400(self):
+        with self.app.test_request_context():
+            with pytest.raises(BadRequest) as exc_info:
+                self.open_check(with_order=False)
+
+        assert exc_info.value.description == f"Table {self.table_id} has no orders"
+        assert db.session.get(Table, self.table_id).status == TableStatus.AVAILABLE
+
     def test_get_by_id_returns_serialized_check(self):
         with self.app.test_request_context():
             check_id = self.open_check()
             result = self.domain.get_by_id(item_id=check_id)
 
         assert result["id"] == check_id
-        assert result["products"] == []
+        assert result["status"] == "open"
 
     def test_add_product_uses_current_product_price(self):
         with self.app.test_request_context():
@@ -94,7 +105,7 @@ class TestCheckService(BaseTestCase):
             )
 
         assert result["products"][0]["unit_price"] == 40.0
-        assert result["total"] == 120.0
+        assert result["total"] == 200.0  # 3 added + 2 from the order
 
     def test_add_product_unknown_check_raises_404(self):
         with self.app.test_request_context():
@@ -103,7 +114,7 @@ class TestCheckService(BaseTestCase):
                     999, {"product_id": self.product_id, "quantity": 1}
                 )
 
-        assert exc_info.value.description == "Check 999 not found"
+        assert exc_info.value.description == "Check not found: 999"
 
     def test_update_order_product_raises_409(self):
         with self.app.test_request_context():
@@ -114,8 +125,8 @@ class TestCheckService(BaseTestCase):
 
     def test_close_check_stores_order_products_and_total(self):
         with self.app.test_request_context():
-            check_id = self.open_check()
             order_id = self.seed_order(quantity=2)
+            check_id = self.open_check(with_order=False)
             result = self.domain.update_check_status(check_id, "paid")
 
         assert result["total"] == 80.0
@@ -137,7 +148,7 @@ class TestCheckService(BaseTestCase):
     def test_order_given_before_check_is_opened_is_shown(self):
         with self.app.test_request_context():
             order_id = self.seed_order()
-            check_id = self.open_check()
+            check_id = self.open_check(with_order=False)
             result = self.domain.get_by_id(item_id=check_id)
 
         assert [p["order_id"] for p in result["products"]] == [order_id]
@@ -145,9 +156,9 @@ class TestCheckService(BaseTestCase):
 
     def test_orders_of_paid_check_are_not_shown_on_next_check(self):
         with self.app.test_request_context():
-            self.seed_order()
             self.domain.update_check_status(self.open_check(), "paid")
+            next_order_id = self.seed_order()
             db.session.expire_all()
-            result = self.domain.get_by_id(item_id=self.open_check())
+            result = self.domain.get_by_id(item_id=self.open_check(with_order=False))
 
-        assert result["products"] == []
+        assert [p["order_id"] for p in result["products"]] == [next_order_id]

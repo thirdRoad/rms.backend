@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 from typing import TYPE_CHECKING, Dict
 
-from sqlalchemy import DateTime
+from sqlalchemy import ColumnElement, DateTime
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import Float, Integer, and_, exists
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
@@ -27,6 +27,14 @@ class CheckProductSource(Enum):
     ORDER = "order"
 
 
+def unbilled_order_condition() -> ColumnElement[bool]:
+    # orders not cancelled and not yet billed by any check
+    return and_(
+        Order.status != OrderStatus.CANCELLED,
+        ~exists().where(CheckProduct.order_id == Order.id),
+    )
+
+
 class Check(BaseModel):
     __tablename__ = "checks"
 
@@ -48,12 +56,10 @@ class Check(BaseModel):
     products: Mapped[list["CheckProduct"]] = relationship(
         back_populates="check", cascade="all, delete-orphan"
     )
-    # orders of the table not yet billed by any check; read-only
+    # unbilled orders of the table; read-only
     orders: Mapped[list["Order"]] = relationship(
         primaryjoin=lambda: and_(
-            foreign(Order.table_id) == Check.table_id,
-            Order.status != OrderStatus.CANCELLED,
-            ~exists().where(CheckProduct.order_id == Order.id),
+            foreign(Order.table_id) == Check.table_id, unbilled_order_condition()
         ),
         viewonly=True,
     )

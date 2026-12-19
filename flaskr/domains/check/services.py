@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 from flask import abort
 
 from flaskr.core.base.services import BaseService
+from flaskr.core.errors import not_found
 from flaskr.core.utils import utc_now
 from flaskr.domains.check.models import (
     Check,
@@ -19,14 +20,18 @@ from flaskr.domains.table.repositories import TableRepository
 class CheckService(BaseService):
     repository: CheckRepository
     repository = CheckRepository()
+    domain = "Check"
     product_repo = ProductRepository()
     table_repo = TableRepository()
 
-    def get_by_id(self, item_id: int) -> Dict[str, Any]:
+    def get_or_404(self, item_id: int) -> Check:
         check = self.repository.get_by_id(item_id=item_id)
         if check is None:
-            abort(404, description=f"Check {item_id} not found")
-        return self.serialize_check(check)
+            not_found(self.domain, item_id)
+        return check
+
+    def get_by_id(self, item_id: int) -> Dict[str, Any]:
+        return self.serialize_check(self.get_or_404(item_id))
 
     def list_items(
         self, filters: None | Dict[str, Any] = None, sort: None | List[str] = None
@@ -61,9 +66,7 @@ class CheckService(BaseService):
         return response
 
     def get_open_check(self, check_id: int) -> Check:
-        check = self.repository.get_by_id(item_id=check_id)
-        if check is None:
-            abort(404, description=f"Check {check_id} not found")
+        check = self.get_or_404(check_id)
         if check.status != CheckStatus.OPEN:
             abort(409, description=f"Check {check_id} is already {check.status.value}")
         return check
@@ -85,9 +88,11 @@ class CheckService(BaseService):
     def create_new_check(self, data: Dict[str, Any]) -> Dict[str, Any]:
         table = self.table_repo.get_by_id(data["table_id"])
         if table is None:
-            abort(404, description=f"Table {data['table_id']} not found")
+            not_found("Table", data["table_id"])
         if self.repository.get_open_by_table(table.id):
             abort(400, description=f"Table {table.id} already has an open check")
+        if not self.repository.has_unbilled_orders(table.id):
+            abort(400, description=f"Table {table.id} has no orders")
 
         check = self.repository.add(Check(table_id=table.id))
         self.table_repo.update(item_id=table.id, data={"status": TableStatus.OCCUPIED})
@@ -98,7 +103,7 @@ class CheckService(BaseService):
 
         product = self.product_repo.get_by_id(data["product_id"])
         if product is None:
-            abort(404, description=f"Product {data['product_id']} not found")
+            not_found("Product", data["product_id"])
 
         item = next((p for p in check.products if p.product_id == product.id), None)
         if item:

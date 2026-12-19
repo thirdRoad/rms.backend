@@ -1,12 +1,17 @@
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, exists, select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.interfaces import LoaderOption
 
 from flaskr.core.base.repositories import BaseRepository
 from flaskr.core.extensions import db
-from flaskr.domains.check.models import Check, CheckProduct, CheckStatus
+from flaskr.domains.check.models import (
+    Check,
+    CheckProduct,
+    CheckStatus,
+    unbilled_order_condition,
+)
 from flaskr.domains.order.models import Order
 from flaskr.domains.order_item.models import OrderItem
 
@@ -35,6 +40,12 @@ class CheckRepository(BaseRepository[Check]):
     def get_open_by_table(self, table_id: int) -> Optional[Check]:
         query = select(Check).filter_by(table_id=table_id, status=CheckStatus.OPEN)
         return db.session.scalars(query).first()
+
+    def has_unbilled_orders(self, table_id: int) -> bool:
+        query = select(
+            exists().where(Order.table_id == table_id, unbilled_order_condition())
+        )
+        return bool(db.session.scalar(query))
 
     def delete_product(self, product: CheckProduct) -> bool:
         db.session.delete(product)
