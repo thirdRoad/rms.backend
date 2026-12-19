@@ -1,3 +1,5 @@
+from sqlalchemy import event
+
 from flaskr.core.extensions import db
 from flaskr.core.security import hash_password
 from flaskr.domains.category.models import Category
@@ -139,7 +141,7 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 400
-        assert res.json["message"] == "Table already has an open check"
+        assert res.json["message"] == f"Table {self.table_id} already has an open check"
 
     def test_create_check_after_close_returns_201(self):
         check_id = self.open_check()
@@ -160,7 +162,7 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 404
-        assert res.json["message"] == "Table not found"
+        assert res.json["message"] == "Table 999 not found"
 
     def test_create_check_without_table_id_returns_400(self):
         res = self.client.post("/checks/", json={}, headers=self.get_auth_headers())
@@ -227,13 +229,13 @@ class TestCheckAPI(BaseTestCase):
         res = self.add_product(check_id, 999)
 
         assert res.status_code == 404
-        assert res.json["message"] == "Product not found"
+        assert res.json["message"] == "Product 999 not found"
 
     def test_add_product_to_unknown_check_returns_404(self):
         res = self.add_product(999, self.water_id)
 
         assert res.status_code == 404
-        assert res.json["message"] == "Check not found"
+        assert res.json["message"] == "Check 999 not found"
 
     def test_add_product_to_paid_check_returns_409(self):
         check_id = self.open_check()
@@ -242,7 +244,7 @@ class TestCheckAPI(BaseTestCase):
         res = self.add_product(check_id, self.water_id)
 
         assert res.status_code == 409
-        assert res.json["message"] == "Check is already paid"
+        assert res.json["message"] == f"Check {check_id} is already paid"
 
     # GET /checks/<id>
     def test_get_open_check_includes_live_order_products(self):
@@ -325,7 +327,9 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 404
-        assert res.json["message"] == "Product is not in this check"
+        assert (
+            res.json["message"] == f"Product {self.water_id} is not in check {check_id}"
+        )
 
     def test_update_order_product_returns_409(self):
         check_id = self.open_check()
@@ -338,7 +342,9 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 409
-        assert res.json["message"] == "Order items must be updated via /orders"
+        assert res.json["message"] == (
+            f"Product {self.kofte_id} comes from an order, update it via /orders"
+        )
 
     def test_update_product_on_cancelled_check_returns_409(self):
         check_id = self.open_check()
@@ -352,7 +358,7 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 409
-        assert res.json["message"] == "Check is already cancelled"
+        assert res.json["message"] == f"Check {check_id} is already cancelled"
 
     # DELETE /checks/<id>/products/<product_id>
     def test_delete_product_returns_204(self):
@@ -437,7 +443,7 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 409
-        assert res.json["message"] == "Check is already paid"
+        assert res.json["message"] == f"Check {check_id} is already paid"
 
     def test_close_unknown_check_returns_404(self):
         res = self.client.post("/checks/999/close", headers=self.get_auth_headers())
@@ -479,7 +485,7 @@ class TestCheckAPI(BaseTestCase):
         )
 
         assert res.status_code == 409
-        assert res.json["message"] == "Check is already cancelled"
+        assert res.json["message"] == f"Check {check_id} is already cancelled"
 
     # GET /checks/
     def test_list_checks_returns_products(self):
@@ -504,24 +510,88 @@ class TestCheckAPI(BaseTestCase):
 
         assert [c["id"] for c in res.json["data"]] == [first_id]
 
-    def test_list_checks_filters_by_date(self):
-        check_id = self.open_check()
-        today = db.session.get(Check, check_id).created_at.date().isoformat()
+    def test_list_checks_filters_by_created_at(self):
+        self.open_check()
 
         inside = self.client.get(
-            f"/checks/?start={today}&end={today}", headers=self.get_auth_headers()
+            "/checks/?created_from=2000-01-01T00:00:00Z",
+            headers=self.get_auth_headers(),
         )
         outside = self.client.get(
-            "/checks/?end=2000-01-01", headers=self.get_auth_headers()
+            "/checks/?created_to=2000-01-01T00:00:00Z",
+            headers=self.get_auth_headers(),
         )
 
         assert inside.json["count"] == 1
         assert outside.json["count"] == 0
 
+    def test_list_checks_filters_by_closed_at(self):
+        closed_id = self.open_check()
+        self.client.post(f"/checks/{closed_id}/close", headers=self.get_auth_headers())
+        self.open_check()
+
+        res = self.client.get(
+            "/checks/?closed_from=2000-01-01T00:00:00Z",
+            headers=self.get_auth_headers(),
+        )
+
+        assert [c["id"] for c in res.json["data"]] == [closed_id]
+
     def test_list_checks_invalid_filters_returns_400(self):
         res = self.client.get(
-            "/checks/?status=foo&start=abc", headers=self.get_auth_headers()
+            "/checks/?status=foo&created_from=abc", headers=self.get_auth_headers()
         )
 
         assert res.status_code == 400
-        assert set(res.json["message"]) == {"status", "start"}
+        assert set(res.json["message"]) == {"status", "created_from"}
+
+    def test_list_checks_sort_by_created_at_desc(self):
+        first_id = self.open_check()
+        self.client.post(f"/checks/{first_id}/close", headers=self.get_auth_headers())
+        second_id = self.open_check()
+
+        res = self.client.get(
+            "/checks/?sort=-created_at", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 200
+        assert [c["id"] for c in res.json["data"]] == [second_id, first_id]
+
+    def test_list_checks_query_count_does_not_grow_with_checks(self):
+        headers = self.get_auth_headers()
+        queries = []
+        event.listen(db.engine, "before_cursor_execute", lambda *a: queries.append(1))
+
+        def count_list_queries(table_count: int) -> int:
+            for _ in range(table_count):
+                self.table_id = self.seed_table()
+                self.seed_order(self.kofte_id, quantity=1)
+                self.seed_order(self.water_id, quantity=2)
+                self.add_product(self.open_check(), self.water_id)
+            db.session.expire_all()
+            queries.clear()
+            self.client.get("/checks/", headers=headers)
+            return len(queries)
+
+        assert count_list_queries(1) == count_list_queries(3)
+
+    def test_get_check_query_count_does_not_grow_with_orders(self):
+        headers = self.get_auth_headers()
+        check_id = self.open_check()
+        queries = []
+        event.listen(db.engine, "before_cursor_execute", lambda *a: queries.append(1))
+
+        def count_detail_queries(order_count: int) -> int:
+            for _ in range(order_count):
+                self.seed_order(self.kofte_id, quantity=1)
+            db.session.expire_all()
+            queries.clear()
+            self.client.get(f"/checks/{check_id}", headers=headers)
+            return len(queries)
+
+        assert count_detail_queries(1) == count_detail_queries(3)
+
+    def test_list_checks_sort_by_invalid_field_returns_400(self):
+        res = self.client.get("/checks/?sort=total", headers=self.get_auth_headers())
+
+        assert res.status_code == 400

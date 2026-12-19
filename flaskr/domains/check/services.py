@@ -1,4 +1,4 @@
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from flask import abort
 
@@ -22,40 +22,83 @@ class CheckService(BaseService):
     product_repo = ProductRepository()
     table_repo = TableRepository()
 
-    def get_open_check(self, check_id: int) -> Check:
-        check = self.repository.get_by_id(check_id)
+    def get_by_id(self, item_id: int) -> Dict[str, Any]:
+        check = self.repository.get_by_id(item_id=item_id)
         if check is None:
-            abort(404, description="Check not found")
+            abort(404, description=f"Check {item_id} not found")
+        return self.serialize_check(check)
+
+    def list_items(
+        self, filters: None | Dict[str, Any] = None, sort: None | List[str] = None
+    ) -> List[Dict[str, Any]]:
+        checks = self.repository.get_all(filters=filters, sort=sort)
+        return [self.serialize_check(check) for check in checks]
+
+    # live while the check is open; stored as check products when it is paid
+    @staticmethod
+    def get_order_products(check: Check) -> List[Dict[str, Any]]:
+        return [
+            {
+                "product_id": item.product_id,
+                "product_name": item.product.name if item.product else None,
+                "quantity": item.quantity,
+                "unit_price": item.product.price if item.product else item.unit_price,
+                "source": CheckProductSource.ORDER.value,
+                "order_id": order.id,
+            }
+            for order in check.orders
+            for item in order.items
+        ]
+
+    def serialize_check(self, check: Check) -> Dict[str, Any]:
+        response = check.serialize
+        response["products"] = [product.serialize for product in check.products]
+        if check.status == CheckStatus.OPEN:
+            response["products"] += self.get_order_products(check)
+            response["total"] = sum(
+                (p["quantity"] * p["unit_price"] for p in response["products"]), 0.0
+            )
+        return response
+
+    def get_open_check(self, check_id: int) -> Check:
+        check = self.repository.get_by_id(item_id=check_id)
+        if check is None:
+            abort(404, description=f"Check {check_id} not found")
         if check.status != CheckStatus.OPEN:
-            abort(409, description=f"Check is already {check.status.value}")
+            abort(409, description=f"Check {check_id} is already {check.status.value}")
         return check
 
     # products of an open check are only the ones added directly
     def get_check_product(self, check: Check, product_id: int) -> CheckProduct:
         item = next((p for p in check.products if p.product_id == product_id), None)
         if item is None:
-            if any(p["product_id"] == product_id for p in check.order_products):
-                abort(409, description="Order items must be updated via /orders")
-            abort(404, description="Product is not in this check")
+            order_products = self.get_order_products(check)
+            if any(p["product_id"] == product_id for p in order_products):
+                abort(
+                    409,
+                    description=f"Product {product_id} comes from an order, "
+                    "update it via /orders",
+                )
+            abort(404, description=f"Product {product_id} is not in check {check.id}")
         return item
 
     def create_new_check(self, data: Dict[str, Any]) -> Dict[str, Any]:
         table = self.table_repo.get_by_id(data["table_id"])
         if table is None:
-            abort(404, description="Table not found")
+            abort(404, description=f"Table {data['table_id']} not found")
         if self.repository.get_open_by_table(table.id):
-            abort(400, description="Table already has an open check")
+            abort(400, description=f"Table {table.id} already has an open check")
 
         check = self.repository.add(Check(table_id=table.id))
         self.table_repo.update(item_id=table.id, data={"status": TableStatus.OCCUPIED})
-        return check.serialize
+        return self.serialize_check(check)
 
     def add_product(self, check_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
         check = self.get_open_check(check_id)
 
         product = self.product_repo.get_by_id(data["product_id"])
         if product is None:
-            abort(404, description="Product not found")
+            abort(404, description=f"Product {data['product_id']} not found")
 
         item = next((p for p in check.products if p.product_id == product.id), None)
         if item:
@@ -69,27 +112,26 @@ class CheckService(BaseService):
                     source=CheckProductSource.CHECK,
                 )
             )
-        return self.repository.add(check).serialize
+        return self.serialize_check(self.repository.add(check))
 
     def update_product(
         self, check_id: int, product_id: int, quantity: int
     ) -> Dict[str, Any]:
         check = self.get_open_check(check_id)
         self.get_check_product(check, product_id).quantity = quantity
-        return self.repository.add(check).serialize
+        return self.serialize_check(self.repository.add(check))
 
     def delete_product(self, check_id: int, product_id: int) -> bool:
         check = self.get_open_check(check_id)
-        check.products.remove(self.get_check_product(check, product_id))
-        self.repository.add(check)
-        return True
+        return self.repository.delete_product(self.get_check_product(check, product_id))
 
     def update_check_status(self, check_id: int, status: str) -> Dict[str, Any]:
         check = self.get_open_check(check_id)
 
         new_status = CheckStatus(status)
         if new_status == CheckStatus.PAID:
-            check.total = check.serialize["total"]  # before the snapshot is added
+            order_products = self.get_order_products(check)
+            check.total = self.serialize_check(check)["total"]
             check.products += [
                 CheckProduct(
                     product_id=p["product_id"],
@@ -98,7 +140,7 @@ class CheckService(BaseService):
                     source=CheckProductSource.ORDER,
                     order_id=p["order_id"],
                 )
-                for p in check.order_products
+                for p in order_products
             ]
         check.status = new_status
         check.closed_at = utc_now()
@@ -107,4 +149,4 @@ class CheckService(BaseService):
         self.table_repo.update(
             item_id=check.table_id, data={"status": TableStatus.AVAILABLE}
         )
-        return check.serialize
+        return self.serialize_check(check)

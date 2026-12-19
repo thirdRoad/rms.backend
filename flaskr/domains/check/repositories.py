@@ -1,25 +1,42 @@
-from datetime import date, datetime, time, timedelta, timezone
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import Select, select
+from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.interfaces import LoaderOption
 
 from flaskr.core.base.repositories import BaseRepository
 from flaskr.core.extensions import db
-from flaskr.domains.check.models import Check, CheckStatus
+from flaskr.domains.check.models import Check, CheckProduct, CheckStatus
+from flaskr.domains.order.models import Order
+from flaskr.domains.order_item.models import OrderItem
 
 
 class CheckRepository(BaseRepository[Check]):
     model = Check
 
+    # products and orders are read for every check; load them in bulk to avoid N+1
+    @staticmethod
+    def load_options() -> List[LoaderOption]:
+        return [
+            selectinload(Check.products).selectinload(CheckProduct.product),
+            selectinload(Check.orders)
+            .selectinload(Order.items)
+            .selectinload(OrderItem.product),
+        ]
+
+    def build_query(
+        self, filters: None | Dict[str, Any] = None, sort: None | List[str] = None
+    ) -> Select:
+        return super().build_query(filters, sort).options(*self.load_options())
+
+    def get_by_id(self, item_id: int) -> Optional[Check]:
+        return db.session.get(Check, item_id, options=self.load_options())
+
     def get_open_by_table(self, table_id: int) -> Optional[Check]:
         query = select(Check).filter_by(table_id=table_id, status=CheckStatus.OPEN)
         return db.session.scalars(query).first()
 
-    # open checks are dated by created_at, closed ones by closed_at
-    def filter_start(self, value: date) -> ColumnElement[bool]:
-        start = datetime.combine(value, time.min, tzinfo=timezone.utc)
-        return func.coalesce(Check.closed_at, Check.created_at) >= start
-
-    def filter_end(self, value: date) -> ColumnElement[bool]:  # end day included
-        end = datetime.combine(value + timedelta(days=1), time.min, tzinfo=timezone.utc)
-        return func.coalesce(Check.closed_at, Check.created_at) < end
+    def delete_product(self, product: CheckProduct) -> bool:
+        db.session.delete(product)
+        db.session.commit()
+        return True

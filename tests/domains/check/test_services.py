@@ -73,7 +73,10 @@ class TestCheckService(BaseTestCase):
             with pytest.raises(BadRequest) as exc_info:
                 self.open_check()
 
-        assert exc_info.value.description == "Table already has an open check"
+        assert (
+            exc_info.value.description
+            == f"Table {self.table_id} already has an open check"
+        )
 
     def test_get_by_id_returns_serialized_check(self):
         with self.app.test_request_context():
@@ -100,7 +103,7 @@ class TestCheckService(BaseTestCase):
                     999, {"product_id": self.product_id, "quantity": 1}
                 )
 
-        assert exc_info.value.description == "Check not found"
+        assert exc_info.value.description == "Check 999 not found"
 
     def test_update_order_product_raises_409(self):
         with self.app.test_request_context():

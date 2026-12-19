@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING, Dict
 
 from sqlalchemy import DateTime
 from sqlalchemy import Enum as SQLEnum
@@ -37,7 +37,9 @@ class Check(BaseModel):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
-    closed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     total: Mapped[float] = mapped_column(Float, default=0.0)
 
     table_id: Mapped[int] = mapped_foreign_key("tables.id")
@@ -57,38 +59,14 @@ class Check(BaseModel):
     )
 
     @property
-    def order_products(self) -> List[Dict]:  # live while the check is open
-        return [
-            {
-                "product_id": item.product_id,
-                "product_name": item.product.name,
-                "quantity": item.quantity,
-                "unit_price": item.product.price,
-                "source": CheckProductSource.ORDER.value,
-                "order_id": order.id,
-            }
-            for order in self.orders
-            for item in order.items
-        ]
-
-    @property
     def serialize(self) -> Dict:
-        products = [product.serialize for product in self.products]
-        if self.status == CheckStatus.OPEN:
-            products += self.order_products
-
         return {
             "id": self.id,
             "table_id": self.table_id,
             "status": self.status.value,
             "created_at": to_iso(self.created_at),
             "closed_at": to_iso(self.closed_at),
-            "total": (
-                sum((p["quantity"] * p["unit_price"] for p in products), 0.0)
-                if self.status == CheckStatus.OPEN
-                else self.total
-            ),
-            "products": products,
+            "total": self.total,
         }
 
 
@@ -106,7 +84,7 @@ class CheckProduct(BaseModel):
     check: Mapped["Check"] = relationship(back_populates="products")
     product_id: Mapped[int] = mapped_foreign_key("product.id")
     product: Mapped["Product"] = relationship()
-    order_id: Mapped[int] = mapped_foreign_key("orders.id", nullable=True)
+    order_id: Mapped[int | None] = mapped_foreign_key("orders.id", nullable=True)
 
     @property
     def serialize(self) -> Dict:

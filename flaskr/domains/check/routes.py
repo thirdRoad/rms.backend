@@ -9,6 +9,7 @@ from flaskr.domains.check.validators import (
     CheckFilterValidator,
     CheckProductCreateValidator,
     CheckProductUpdateValidator,
+    CheckSortValidator,
 )
 
 from . import bp
@@ -18,10 +19,13 @@ class CheckListAPI(BaseRoutes):
     service = CheckService()
     validator = CheckCreateValidator()
     filter_validator = CheckFilterValidator()
+    sort_validator = CheckSortValidator()
 
     @role_required("admin", "service_staff", "kitchen_staff")
     def get(self):  # List checks with their products, filtered by query params
-        checks_data = self.service.list_items(filters=self.get_filters())
+        checks_data = self.service.list_items(
+            filters=self.get_filters(), sort=self.get_sorting()
+        )
         return self.format_plural_response(data=checks_data)
 
     @role_required("admin", "service_staff")
