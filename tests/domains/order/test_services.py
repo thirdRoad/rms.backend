@@ -2,9 +2,8 @@ import pytest
 from werkzeug.exceptions import BadRequest, NotFound
 
 from flaskr.domains.category.models import Category
-from flaskr.domains.order.models import Order
+from flaskr.domains.order.models import Order, OrderItem
 from flaskr.domains.order.services import OrderService
-from flaskr.domains.order_item.models import OrderItem
 from flaskr.domains.product.models import Product
 from flaskr.domains.role.models import Role
 from flaskr.domains.table.models import Table

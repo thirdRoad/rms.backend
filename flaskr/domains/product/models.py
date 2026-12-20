@@ -9,7 +9,7 @@ from flaskr.core.utils import to_iso, utc_now
 
 if TYPE_CHECKING:
     from flaskr.domains.category.models import Category
-    from flaskr.domains.order_item.models import OrderItem
+    from flaskr.domains.order.models import OrderItem
 
 
 class Product(BaseModel):
