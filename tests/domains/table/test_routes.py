@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from flaskr.core.extensions import db
 from flaskr.core.security import hash_password
+from flaskr.domains.check.models import Check, CheckStatus
 from flaskr.domains.role.models import Role
 from flaskr.domains.table.models import Table, TableStatus
 from flaskr.domains.table.services import TableService
@@ -380,3 +381,105 @@ class TestTableListAPI(BaseTestCase):
         res = self.client.delete(f"/tables/{table_id}")
 
         assert res.status_code == 401
+
+    # --- tables with an open check ---
+
+    def create_open_check(self, table_id: int) -> int:
+        check = Check(table_id=table_id)
+        db.session.add(check)
+        db.session.commit()
+        return check.id
+
+    def test_set_table_available_with_open_check_returns_409(self):
+        table_id = self.create_table(status=TableStatus.OCCUPIED)
+        self.create_open_check(table_id)
+
+        res = self.client.post(
+            f"/tables/{table_id}/available", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 409
+        assert res.json["message"] == f"Table {table_id} has an open check"
+        assert db.session.get(Table, table_id).status == TableStatus.OCCUPIED
+
+    def test_set_table_reserved_with_open_check_returns_409(self):
+        table_id = self.create_table(status=TableStatus.OCCUPIED)
+        self.create_open_check(table_id)
+
+        res = self.client.post(
+            f"/tables/{table_id}/reserved", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 409
+
+    def test_set_table_occupied_with_open_check_returns_200(self):
+        table_id = self.create_table(status=TableStatus.OCCUPIED)
+        self.create_open_check(table_id)
+
+        res = self.client.post(
+            f"/tables/{table_id}/occupied", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 200
+
+    def test_set_table_available_after_check_is_closed_returns_200(self):
+        table_id = self.create_table(status=TableStatus.OCCUPIED)
+        check_id = self.create_open_check(table_id)
+        db.session.get(Check, check_id).status = CheckStatus.PAID
+        db.session.commit()
+
+        res = self.client.post(
+            f"/tables/{table_id}/available", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 200
+
+    def test_get_table_check_returns_open_check(self):
+        table_id = self.create_table()
+        check_id = self.create_open_check(table_id)
+
+        res = self.client.get(
+            f"/tables/{table_id}/check", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 200
+        assert res.json["data"]["id"] == check_id
+        assert res.json["data"]["status"] == "open"
+        assert res.json["data"]["products"] == []
+
+    def test_get_table_check_without_open_check_returns_404(self):
+        table_id = self.create_table()
+
+        res = self.client.get(
+            f"/tables/{table_id}/check", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 404
+        assert res.json["message"] == f"Table {table_id} has no open check"
+
+    def test_get_check_of_nonexistent_table_returns_404(self):
+        res = self.client.get("/tables/55/check", headers=self.get_auth_headers())
+
+        assert res.status_code == 404
+        assert res.json["message"] == "Table not found"
+
+    def test_get_table_check_as_service_staff_returns_200(self):
+        table_id = self.create_table()
+        self.create_open_check(table_id)
+
+        res = self.client.get(
+            f"/tables/{table_id}/check",
+            headers=self.get_auth_headers("testservice", "servicepass"),
+        )
+
+        assert res.status_code == 200
+
+    def test_get_table_check_as_kitchen_staff_returns_403(self):
+        table_id = self.create_table()
+
+        res = self.client.get(
+            f"/tables/{table_id}/check",
+            headers=self.get_auth_headers("testkitchen", "kitchenpass"),
+        )
+
+        assert res.status_code == 403

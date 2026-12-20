@@ -11,6 +11,7 @@ from flaskr.core.base.models import BaseModel, mapped_column, mapped_foreign_key
 from flaskr.core.utils import to_iso, utc_now
 
 if TYPE_CHECKING:
+    from flaskr.domains.check.models import CheckItem
     from flaskr.domains.product.models import Product
     from flaskr.domains.table.models import Table
     from flaskr.domains.user.models import User
@@ -89,6 +90,10 @@ class OrderItem(BaseModel):
     order: Mapped["Order"] = relationship(back_populates="items")
     product_id: Mapped[int] = mapped_foreign_key("product.id")
     product: Mapped["Product"] = relationship(back_populates="order_items")
+    # its lines on the check; deleted together with the order item
+    check_items: Mapped[list["CheckItem"]] = relationship(
+        back_populates="order_item", cascade="all"
+    )
 
     @property
     def serialize(self) -> Dict:

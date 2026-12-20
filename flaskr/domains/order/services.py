@@ -4,6 +4,7 @@ from flask import abort
 
 from flaskr.core.base.services import BaseService
 from flaskr.core.errors import not_found
+from flaskr.domains.check.services import CheckService
 from flaskr.domains.order.models import Order, OrderItem, OrderStatus
 from flaskr.domains.order.repositories import OrderRepository
 from flaskr.domains.product.models import Product
@@ -19,6 +20,7 @@ class OrderService(BaseService):
     product_repo = ProductRepository()
     table_repo = TableRepository()
     user_repo = UserRepository()
+    check_service = CheckService()
 
     def update_order_status(self, order_id: int, status: str) -> Dict[str, Any]:
         order = self.get_or_404(order_id)
@@ -26,6 +28,8 @@ class OrderService(BaseService):
         new_status = OrderStatus(status)
         if order.status == new_status:
             abort(409, description=f"Order is already {new_status.value}")
+        if new_status == OrderStatus.CANCELLED:
+            self.check_service.ensure_order_check_open(order)
 
         self.repository.update(item_id=order_id, data={"status": new_status})
         return self.get_by_id(item_id=order_id)
@@ -53,7 +57,8 @@ class OrderService(BaseService):
         if self.user_repo.get_by_id(data["user_id"]) is None:
             not_found("User")
 
-        if self.table_repo.get_by_id(data["table_id"]) is None:
+        table = self.table_repo.get_by_id(data["table_id"])
+        if table is None:
             not_found("Table")
 
         products = self.get_products(data["items"])
@@ -70,6 +75,8 @@ class OrderService(BaseService):
                 for item in data["items"]
             ],
         )
+        # the items are written to the table's open check in the same commit
+        self.check_service.add_order(table=table, order=order)
         return self.repository.add(order).serialize
 
     # body is the final item list: update existing, add new, remove the missing ones
@@ -77,6 +84,7 @@ class OrderService(BaseService):
         self, order_id: int, items: List[Dict[str, Any]]
     ) -> List[Dict[str, Any]]:
         order = self.get_or_404(order_id)
+        self.check_service.ensure_order_check_open(order)
         products = self.get_products(items)
 
         existing = {item.product_id: item for item in order.items}
@@ -93,5 +101,11 @@ class OrderService(BaseService):
         return self.get_order_items(order_id=order_id)
 
     def delete_order_products(self, item_id: int) -> bool:
-        self.get_or_404(item_id)
+        order = self.get_or_404(item_id)
+        self.check_service.ensure_order_check_open(order)
         return self.repository.update(item_id=item_id, data={"items": []})
+
+    def delete_item(self, item_id: int) -> bool:
+        order = self.get_or_404(item_id)
+        self.check_service.ensure_order_check_open(order)
+        return self.repository.delete(item_id=item_id)

@@ -2,6 +2,7 @@ from flask import request
 
 from flaskr.core.base.routes import BaseRoutes
 from flaskr.core.decorators import role_required
+from flaskr.domains.check.services import CheckService
 from flaskr.domains.table.models import TableStatus
 from flaskr.domains.table.services import TableService
 from flaskr.domains.table.validators import (
@@ -63,7 +64,16 @@ class TableStatusAPI(BaseRoutes):
 
     @role_required("admin", "service_staff")
     def post(self, table_id: int, status: TableStatus):  # Change status, no body
-        response = self.service.update_item(item_id=table_id, data={"status": status})
+        response = self.service.update_status(table_id=table_id, status=status)
+        return self.format_response(data=response)
+
+
+class TableCheckAPI(BaseRoutes):
+    service = CheckService()
+
+    @role_required("admin", "service_staff")
+    def get(self, table_id: int):  # Get the table's open check as a receipt
+        response = self.service.get_open_check_of_table(table_id=table_id)
         return self.format_response(data=response)
 
 
@@ -96,4 +106,10 @@ bp.add_url_rule(
     view_func=TableStatusAPI.as_view("table_occupied_api"),
     methods=["POST"],
     defaults={"status": TableStatus.OCCUPIED},
+)
+
+bp.add_url_rule(
+    "/<int:table_id>/check",
+    view_func=TableCheckAPI.as_view("table_check_api"),
+    methods=["GET"],
 )

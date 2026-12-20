@@ -538,3 +538,111 @@ class TestOrderAPI(BaseTestCase):
 
         assert res.status_code == 404
         assert res.json["message"] == "Order not found"
+
+    # --- orders and the table's check ---
+
+    def create_order_via_api(self, table_id: int, product_id: int) -> int:
+        user = self.db.session.query(User).filter_by(username="testadmin").first()
+        res = self.client.post(
+            "/orders/",
+            json={
+                "user_id": user.id,
+                "table_id": table_id,
+                "items": [{"product_id": product_id, "quantity": 2}],
+            },
+            headers=self.get_auth_headers(),
+        )
+        return res.json["data"]["id"]
+
+    def get_table_check(self, table_id: int):
+        return self.client.get(
+            f"/tables/{table_id}/check", headers=self.get_auth_headers()
+        )
+
+    def paid_order(self) -> int:
+        table_id = self.seed_table()
+        order_id = self.create_order_via_api(table_id, self.seed_product())
+        check_id = self.get_table_check(table_id).json["data"]["id"]
+        self.client.post(f"/checks/{check_id}/paid", headers=self.get_auth_headers())
+        return order_id
+
+    def test_create_order_writes_items_to_table_check(self):
+        table_id = self.seed_table()
+        product_id = self.seed_product(name="Burger", price=120.0)
+
+        self.create_order_via_api(table_id, product_id)
+
+        res = self.get_table_check(table_id)
+        assert res.status_code == 200
+        assert res.json["data"]["products"] == [
+            {
+                "product_id": product_id,
+                "product_name": "Burger",
+                "quantity": 2,
+                "unit_price": 120.0,
+                "line_total": 240.0,
+            }
+        ]
+
+    def test_create_order_occupies_table(self):
+        table_id = self.seed_table()
+
+        self.create_order_via_api(table_id, self.seed_product())
+
+        res = self.client.get(f"/tables/{table_id}", headers=self.get_auth_headers())
+        assert res.json["data"]["status"] == "occupied"
+
+    def test_cancel_order_of_paid_check_returns_409(self):
+        order_id = self.paid_order()
+
+        res = self.post_status(order_id, "cancelled")
+
+        assert res.status_code == 409
+        assert res.json["message"] == f"Order {order_id} belongs to a paid check"
+
+    def test_mark_order_of_paid_check_done_returns_200(self):
+        order_id = self.paid_order()
+
+        res = self.post_status(order_id, "done", user="testkitchen")
+
+        assert res.status_code == 200
+
+    def test_update_order_of_paid_check_returns_409(self):
+        order_id = self.paid_order()
+
+        res = self.client.patch(
+            f"/orders/{order_id}",
+            json={"items": [{"product_id": self.seed_product("Ayran"), "quantity": 1}]},
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 409
+
+    def test_delete_items_of_paid_check_order_returns_409(self):
+        order_id = self.paid_order()
+
+        res = self.client.delete(
+            f"/orders/{order_id}/items", headers=self.get_auth_headers()
+        )
+
+        assert res.status_code == 409
+
+    def test_delete_order_of_paid_check_returns_409(self):
+        order_id = self.paid_order()
+
+        res = self.client.delete(f"/orders/{order_id}", headers=self.get_auth_headers())
+
+        assert res.status_code == 409
+        assert self.db.session.get(Order, order_id) is not None
+
+    def test_delete_order_of_open_check_removes_it_from_check(self):
+        table_id = self.seed_table()
+        kept_product = self.seed_product(name="Burger")
+        self.create_order_via_api(table_id, kept_product)
+        order_id = self.create_order_via_api(table_id, self.seed_product())
+
+        res = self.client.delete(f"/orders/{order_id}", headers=self.get_auth_headers())
+
+        assert res.status_code == 204
+        products = self.get_table_check(table_id).json["data"]["products"]
+        assert [p["product_id"] for p in products] == [kept_product]

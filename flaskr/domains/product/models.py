@@ -9,6 +9,7 @@ from flaskr.core.utils import to_iso, utc_now
 
 if TYPE_CHECKING:
     from flaskr.domains.category.models import Category
+    from flaskr.domains.check.models import CheckItem
     from flaskr.domains.order.models import OrderItem
 
 
@@ -27,6 +28,7 @@ class Product(BaseModel):
     category: Mapped["Category"] = relationship(back_populates="products")
 
     order_items: Mapped[list["OrderItem"]] = relationship(back_populates="product")
+    check_items: Mapped[list["CheckItem"]] = relationship(back_populates="product")
 
     @property
     def serialize(self) -> Dict:

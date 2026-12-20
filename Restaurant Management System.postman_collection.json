@@ -6258,77 +6258,54 @@
           ]
         },
         {
-          "name": "Update Table Status",
+          "name": "Set Table Available",
           "request": {
-            "method": "PATCH",
+            "method": "POST",
             "header": [
               {
                 "key": "Authorization",
                 "value": "Bearer {{token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
               }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"status\": \"available\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
             "url": {
-              "raw": "{{base_url}}/tables/:table_id",
+              "raw": "{{base_url}}/tables/:table_id/available",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "tables",
-                ":table_id"
+                ":table_id",
+                "available"
               ],
               "variable": [
                 {
                   "key": "table_id",
-                  "value": ""
+                  "value": "1"
                 }
               ]
-            }
+            },
+            "description": "Sets the table status to 'available'. No body. Admin and service staff. Returns 409 while the table has an open check; the table becomes available when its check is paid or cancelled."
           },
           "response": [
             {
               "name": "Success - 200",
               "originalRequest": {
-                "method": "PATCH",
+                "method": "POST",
                 "header": [
                   {
                     "key": "Authorization",
                     "value": "Bearer {{token}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
                   }
                 ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"occupied\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
                 "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
+                  "raw": "{{base_url}}/tables/:table_id/available",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tables",
-                    ":table_id"
+                    ":table_id",
+                    "available"
                   ],
                   "variable": [
                     {
@@ -6348,201 +6325,32 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n    \"server_time\": \"2026-09-27T09:13:59.413086+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"status\": \"occupied\",\n        \"created_at\": \"2026-09-27T09:13:59.390195+00:00\",\n        \"last_updated\": \"2026-09-27T09:13:59.409506+00:00\"\n    }\n}"
-            },
-            {
-              "name": "Bad Request - 400",
-              "originalRequest": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"kirik\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tables",
-                    ":table_id"
-                  ],
-                  "variable": [
-                    {
-                      "key": "table_id",
-                      "value": "1"
-                    }
-                  ]
-                }
-              },
-              "status": "BAD REQUEST",
-              "code": 400,
-              "_postman_previewlanguage": "Text",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "cookie": [],
-              "body": "{\n    \"error\": \"Validation Error\",\n    \"message\": {\n        \"status\": [\n            \"Must be one of: available, reserved, occupied.\"\n        ]\n    },\n    \"code\": 400\n}"
-            },
-            {
-              "name": "Unauthorized - 401",
-              "originalRequest": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{token}}",
-                    "disabled": true
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"available\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tables",
-                    ":table_id"
-                  ],
-                  "variable": [
-                    {
-                      "key": "table_id",
-                      "value": "1"
-                    }
-                  ]
-                }
-              },
-              "status": "UNAUTHORIZED",
-              "code": 401,
-              "_postman_previewlanguage": "Text",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "cookie": [],
-              "body": "{\n    \"msg\": \"Missing Authorization Header\"\n}"
-            },
-            {
-              "name": "Forbidden - 403",
-              "originalRequest": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer {{kitchenToken}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"available\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tables",
-                    ":table_id"
-                  ],
-                  "variable": [
-                    {
-                      "key": "table_id",
-                      "value": "1"
-                    }
-                  ]
-                }
-              },
-              "status": "FORBIDDEN",
-              "code": 403,
-              "_postman_previewlanguage": "Text",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
-              ],
-              "cookie": [],
-              "body": "{\n    \"error\": \"Forbidden\",\n    \"message\": \"Forbidden\",\n    \"code\": 403\n}"
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"status\": \"available\",\n        \"created_at\": \"2026-12-21T09:13:59.390195+00:00\",\n        \"last_updated\": \"2026-12-21T19:05:00.000000+00:00\"\n    }\n}"
             },
             {
               "name": "Not Found - 404",
               "originalRequest": {
-                "method": "PATCH",
+                "method": "POST",
                 "header": [
                   {
                     "key": "Authorization",
                     "value": "Bearer {{token}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
                   }
                 ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"occupied\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
                 "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
+                  "raw": "{{base_url}}/tables/:table_id/available",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tables",
-                    ":table_id"
+                    ":table_id",
+                    "available"
                   ],
                   "variable": [
                     {
                       "key": "table_id",
-                      "value": "99999"
+                      "value": "1"
                     }
                   ]
                 }
@@ -6560,37 +6368,24 @@
               "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"There is no item\",\n    \"code\": 404\n}"
             },
             {
-              "name": "Unsupported - 415",
+              "name": "Conflict - 409",
               "originalRequest": {
-                "method": "PATCH",
+                "method": "POST",
                 "header": [
                   {
                     "key": "Authorization",
                     "value": "Bearer {{token}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json",
-                    "disabled": true
                   }
                 ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"available\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "text"
-                    }
-                  }
-                },
                 "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
+                  "raw": "{{base_url}}/tables/:table_id/available",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tables",
-                    ":table_id"
+                    ":table_id",
+                    "available"
                   ],
                   "variable": [
                     {
@@ -6600,8 +6395,8 @@
                   ]
                 }
               },
-              "status": "UNSUPPORTED MEDIA TYPE",
-              "code": 415,
+              "status": "CONFLICT",
+              "code": 409,
               "_postman_previewlanguage": "Text",
               "header": [
                 {
@@ -6610,91 +6405,59 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n    \"error\": \"Unsupported Media Type\",\n    \"message\": \"Did not attempt to load JSON data because the request Content-Type was not 'application/json'.\",\n    \"code\": 415\n}"
-            },
-            {
-              "name": "Unprocessable - 422",
-              "originalRequest": {
-                "method": "PATCH",
-                "header": [
-                  {
-                    "key": "Authorization",
-                    "value": "Bearer abc"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"available\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
-                "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
-                  "host": [
-                    "{{base_url}}"
-                  ],
-                  "path": [
-                    "tables",
-                    ":table_id"
-                  ],
-                  "variable": [
-                    {
-                      "key": "table_id",
-                      "value": "1"
-                    }
-                  ]
-                }
-              },
-              "status": "UNPROCESSABLE ENTITY",
-              "code": 422,
-              "_postman_previewlanguage": "Text",
-              "header": [
-                {
-                  "key": "Content-Type",
-                  "value": "application/json"
-                }
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Table 1 has an open check\",\n    \"code\": 409\n}"
+            }
+          ]
+        },
+        {
+          "name": "Set Table Reserved",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tables/:table_id/reserved",
+              "host": [
+                "{{base_url}}"
               ],
-              "cookie": [],
-              "body": "{\n    \"msg\": \"Not enough segments\"\n}"
+              "path": [
+                "tables",
+                ":table_id",
+                "reserved"
+              ],
+              "variable": [
+                {
+                  "key": "table_id",
+                  "value": "1"
+                }
+              ]
             },
+            "description": "Sets the table status to 'reserved'. No body. Admin and service staff. Returns 409 while the table has an open check; the table becomes available when its check is paid or cancelled."
+          },
+          "response": [
             {
-              "name": "Server Error - 500",
+              "name": "Success - 200",
               "originalRequest": {
-                "method": "PATCH",
+                "method": "POST",
                 "header": [
                   {
                     "key": "Authorization",
                     "value": "Bearer {{token}}"
-                  },
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
                   }
                 ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"available\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                },
                 "url": {
-                  "raw": "{{base_url}}/tables/:table_id",
+                  "raw": "{{base_url}}/tables/:table_id/reserved",
                   "host": [
                     "{{base_url}}"
                   ],
                   "path": [
                     "tables",
-                    ":table_id"
+                    ":table_id",
+                    "reserved"
                   ],
                   "variable": [
                     {
@@ -6704,8 +6467,8 @@
                   ]
                 }
               },
-              "status": "INTERNAL SERVER ERROR",
-              "code": 500,
+              "status": "OK",
+              "code": 200,
               "_postman_previewlanguage": "Text",
               "header": [
                 {
@@ -6714,7 +6477,199 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n    \"error\": \"Internal Server Error\",\n    \"message\": \"Flask error: (psycopg2.OperationalError) server closed the connection unexpectedly\\n\\tThis probably means the server terminated abnormally\\n\\tbefore or while processing the request.\\n\\n[SQL: SELECT token_blocklist.id, token_blocklist.jti, token_blocklist.created_at \\nFROM token_blocklist \\nWHERE token_blocklist.jti = %(jti_1)s]\\n[parameters: {'jti_1': '3f2a9c17-8e4b-4d6a-9c21-7b5e0f8d3a46'}]\\n(Background on this error at: https://sqlalche.me/e/20/e3q8)\",\n    \"code\": 500\n}"
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"status\": \"reserved\",\n        \"created_at\": \"2026-12-21T09:13:59.390195+00:00\",\n        \"last_updated\": \"2026-12-21T19:05:00.000000+00:00\"\n    }\n}"
+            },
+            {
+              "name": "Not Found - 404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tables/:table_id/reserved",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tables",
+                    ":table_id",
+                    "reserved"
+                  ],
+                  "variable": [
+                    {
+                      "key": "table_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "NOT FOUND",
+              "code": 404,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"There is no item\",\n    \"code\": 404\n}"
+            },
+            {
+              "name": "Conflict - 409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tables/:table_id/reserved",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tables",
+                    ":table_id",
+                    "reserved"
+                  ],
+                  "variable": [
+                    {
+                      "key": "table_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Table 1 has an open check\",\n    \"code\": 409\n}"
+            }
+          ]
+        },
+        {
+          "name": "Set Table Occupied",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tables/:table_id/occupied",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tables",
+                ":table_id",
+                "occupied"
+              ],
+              "variable": [
+                {
+                  "key": "table_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Sets the table status to 'occupied'. No body. Admin and service staff. Opening a check (or creating the first order of the table) also marks the table occupied."
+          },
+          "response": [
+            {
+              "name": "Success - 200",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tables/:table_id/occupied",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tables",
+                    ":table_id",
+                    "occupied"
+                  ],
+                  "variable": [
+                    {
+                      "key": "table_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"status\": \"occupied\",\n        \"created_at\": \"2026-12-21T09:13:59.390195+00:00\",\n        \"last_updated\": \"2026-12-21T19:05:00.000000+00:00\"\n    }\n}"
+            },
+            {
+              "name": "Not Found - 404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tables/:table_id/occupied",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tables",
+                    ":table_id",
+                    "occupied"
+                  ],
+                  "variable": [
+                    {
+                      "key": "table_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "NOT FOUND",
+              "code": 404,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"There is no item\",\n    \"code\": 404\n}"
             }
           ]
         },
@@ -6977,6 +6932,118 @@
               "body": "{\n    \"error\": \"Internal Server Error\",\n    \"message\": \"Flask error: (psycopg2.OperationalError) server closed the connection unexpectedly\\n\\tThis probably means the server terminated abnormally\\n\\tbefore or while processing the request.\\n\\n[SQL: SELECT token_blocklist.id, token_blocklist.jti, token_blocklist.created_at \\nFROM token_blocklist \\nWHERE token_blocklist.jti = %(jti_1)s]\\n[parameters: {'jti_1': '3f2a9c17-8e4b-4d6a-9c21-7b5e0f8d3a46'}]\\n(Background on this error at: https://sqlalche.me/e/20/e3q8)\",\n    \"code\": 500\n}"
             }
           ]
+        },
+        {
+          "name": "Get Table Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/tables/:table_id/check",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "tables",
+                ":table_id",
+                "check"
+              ],
+              "variable": [
+                {
+                  "key": "table_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Returns the table's open check as a receipt (same shape as Get Check). 404 when the table has no open check. While a table has an open check, setting it available or reserved returns 409. Admin and service staff."
+          },
+          "response": [
+            {
+              "name": "Success - 200",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tables/:table_id/check",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tables",
+                    ":table_id",
+                    "check"
+                  ],
+                  "variable": [
+                    {
+                      "key": "table_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"table_id\": 1,\n        \"status\": \"open\",\n        \"created_at\": \"2026-12-21T18:40:12.512330+00:00\",\n        \"closed_at\": null,\n        \"total\": 230.0,\n        \"products\": [\n            {\n                \"product_id\": 2,\n                \"product_name\": \"Kola\",\n                \"quantity\": 3,\n                \"unit_price\": 40.0,\n                \"line_total\": 120.0\n            },\n            {\n                \"product_id\": 5,\n                \"product_name\": \"Köfte\",\n                \"quantity\": 1,\n                \"unit_price\": 110.0,\n                \"line_total\": 110.0\n            }\n        ],\n        \"cancelled\": {\n            \"products\": [\n                {\n                    \"product_id\": 7,\n                    \"product_name\": \"Ayran\",\n                    \"quantity\": 2,\n                    \"unit_price\": 25.0,\n                    \"line_total\": 50.0\n                }\n            ],\n            \"orders\": [\n                {\n                    \"id\": 4,\n                    \"status\": \"cancelled\",\n                    \"created_at\": \"2026-12-21T18:52:40.118230+00:00\",\n                    \"user\": {\n                        \"id\": 1,\n                        \"username\": \"admin\"\n                    }\n                }\n            ]\n        }\n    }\n}"
+            },
+            {
+              "name": "Not Found - 404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/tables/:table_id/check",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "tables",
+                    ":table_id",
+                    "check"
+                  ],
+                  "variable": [
+                    {
+                      "key": "table_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "NOT FOUND",
+              "code": 404,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"Table 1 has no open check\",\n    \"code\": 404\n}"
+            }
+          ]
         }
       ]
     },
@@ -7172,7 +7239,8 @@
                 "orders",
                 ""
               ]
-            }
+            },
+            "description": "Creates the order. Its items are also written to the table's open check; if the table has none, a check is opened and the table is marked occupied."
           },
           "response": [
             {
@@ -7845,7 +7913,7 @@
                 }
               ]
             },
-            "description": "Deletes the order together with its items. Admin only."
+            "description": "Deletes the order together with its items. Admin only. Returns 409 when the order belongs to a paid or cancelled check."
           },
           "response": [
             {
@@ -8077,6 +8145,45 @@
               ],
               "cookie": [],
               "body": "{\n    \"error\": \"Internal Server Error\",\n    \"message\": \"Flask error: (psycopg2.OperationalError) server closed the connection unexpectedly\\n\\tThis probably means the server terminated abnormally\\n\\tbefore or while processing the request.\\n\\n[SQL: SELECT token_blocklist.id, token_blocklist.jti, token_blocklist.created_at \\nFROM token_blocklist \\nWHERE token_blocklist.jti = %(jti_1)s]\\n[parameters: {'jti_1': '3f2a9c17-8e4b-4d6a-9c21-7b5e0f8d3a46'}]\\n(Background on this error at: https://sqlalche.me/e/20/e3q8)\",\n    \"code\": 500\n}"
+            },
+            {
+              "name": "Conflict - 409 (closed check)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/orders/:order_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "orders",
+                    ":order_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "order_id",
+                      "value": ""
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Order 1 belongs to a paid check\",\n    \"code\": 409\n}"
             }
           ]
         },
@@ -8339,7 +8446,7 @@
                 }
               ]
             },
-            "description": "Deletes all items of the order; the order itself is kept. Admin and service staff."
+            "description": "Deletes all items of the order; the order itself is kept. Admin and service staff. Returns 409 when the order belongs to a paid or cancelled check."
           },
           "response": [
             {
@@ -8416,6 +8523,46 @@
               ],
               "cookie": [],
               "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"Order not found\",\n    \"code\": 404\n}"
+            },
+            {
+              "name": "Conflict - 409 (closed check)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/orders/:order_id/items",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "orders",
+                    ":order_id",
+                    "items"
+                  ],
+                  "variable": [
+                    {
+                      "key": "order_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Order 1 belongs to a paid check\",\n    \"code\": 409\n}"
             }
           ]
         },
@@ -8458,7 +8605,7 @@
                 }
               ]
             },
-            "description": "The given list becomes the order's final items: existing products get the new quantity (unit price kept), new products are added with the current price, products not in the list are removed. table_id/user_id are not changed. Admin and service staff."
+            "description": "The given list becomes the order's final items: existing products get the new quantity (unit price kept), new products are added with the current price, products not in the list are removed. table_id/user_id are not changed. Admin and service staff. Returns 409 when the order belongs to a paid or cancelled check."
           },
           "response": [
             {
@@ -8616,6 +8763,58 @@
               ],
               "cookie": [],
               "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"Product not found: [999]\",\n    \"code\": 404\n}"
+            },
+            {
+              "name": "Conflict - 409 (closed check)",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    {\n      \"product_id\": 2,\n      \"quantity\": 3\n    },\n    {\n      \"product_id\": 3,\n      \"quantity\": 1\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/orders/:order_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "orders",
+                    ":order_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "order_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Order 1 belongs to a paid check\",\n    \"code\": 409\n}"
             }
           ]
         },
@@ -8870,7 +9069,7 @@
                 }
               ]
             },
-            "description": "Sets the order status to 'cancelled'. No body. Any status can move to any other; sending the current status returns 409. Admin, service staff and kitchen staff."
+            "description": "Sets the order status to 'cancelled'. No body. Any status can move to any other; sending the current status returns 409. Admin, service staff and kitchen staff. Returns 409 when the order belongs to a paid or cancelled check."
           },
           "response": [
             {
@@ -8952,6 +9151,947 @@
               ],
               "cookie": [],
               "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Order is already cancelled\",\n    \"code\": 409\n}"
+            },
+            {
+              "name": "Conflict - 409 (closed check)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/orders/:order_id/cancelled",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "orders",
+                    ":order_id",
+                    "cancelled"
+                  ],
+                  "variable": [
+                    {
+                      "key": "order_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Order 1 belongs to a paid check\",\n    \"code\": 409\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Checks",
+      "item": [
+        {
+          "name": "List Checks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/checks/?status=open",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checks",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "open"
+                },
+                {
+                  "key": "table_id",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "2026-12-21T00:00:00Z",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "2026-12-22T00:00:00Z",
+                  "disabled": true
+                },
+                {
+                  "key": "closed_from",
+                  "value": "2026-12-21T00:00:00Z",
+                  "disabled": true
+                },
+                {
+                  "key": "closed_to",
+                  "value": "2026-12-22T00:00:00Z",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "-created_at",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists checks as summaries (no products) with their computed total. Filters: table_id, status (open, paid, cancelled), created_from/created_to, closed_from/closed_to (UTC ISO datetimes). Sort: status, created_at, closed_at, table_id; prefix with '-' for descending. Admin and service staff."
+          },
+          "response": [
+            {
+              "name": "Success - 200",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/checks/?status=open",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ""
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "open"
+                    },
+                    {
+                      "key": "table_id",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "created_from",
+                      "value": "2026-12-21T00:00:00Z",
+                      "disabled": true
+                    },
+                    {
+                      "key": "created_to",
+                      "value": "2026-12-22T00:00:00Z",
+                      "disabled": true
+                    },
+                    {
+                      "key": "closed_from",
+                      "value": "2026-12-21T00:00:00Z",
+                      "disabled": true
+                    },
+                    {
+                      "key": "closed_to",
+                      "value": "2026-12-22T00:00:00Z",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sort",
+                      "value": "-created_at",
+                      "disabled": true
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"count\": 1,\n    \"data\": [\n        {\n            \"id\": 1,\n            \"table_id\": 1,\n            \"status\": \"open\",\n            \"created_at\": \"2026-12-21T18:40:12.512330+00:00\",\n            \"closed_at\": null,\n            \"total\": 230.0\n        }\n    ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Open Check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"table_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/checks/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checks",
+                ""
+              ]
+            },
+            "description": "Opens an empty check for the table and marks the table occupied. Checks also open automatically when the first order of a table is created; use this for a table that only buys at the cash desk. Admin and service staff."
+          },
+          "response": [
+            {
+              "name": "Success - 201",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"table_id\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/checks/",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ""
+                  ]
+                }
+              },
+              "status": "CREATED",
+              "code": 201,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"table_id\": 1,\n        \"status\": \"open\",\n        \"created_at\": \"2026-12-21T18:40:12.512330+00:00\",\n        \"closed_at\": null,\n        \"total\": 0.0,\n        \"products\": [],\n        \"cancelled\": {\n            \"products\": [],\n            \"orders\": []\n        }\n    }\n}"
+            },
+            {
+              "name": "Conflict - 409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"table_id\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/checks/",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ""
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Table 1 already has an open check\",\n    \"code\": 409\n}"
+            },
+            {
+              "name": "Not Found - 404",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"table_id\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/checks/",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ""
+                  ]
+                }
+              },
+              "status": "NOT FOUND",
+              "code": 404,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"Table not found\",\n    \"code\": 404\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/checks/:check_id",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checks",
+                ":check_id"
+              ],
+              "variable": [
+                {
+                  "key": "check_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Returns the check as a receipt: products merged by product (latest unit price), rounded to 2 decimals. Items of cancelled orders are not billed; they are listed under 'cancelled'. Admin and service staff."
+          },
+          "response": [
+            {
+              "name": "Success - 200",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"table_id\": 1,\n        \"status\": \"open\",\n        \"created_at\": \"2026-12-21T18:40:12.512330+00:00\",\n        \"closed_at\": null,\n        \"total\": 230.0,\n        \"products\": [\n            {\n                \"product_id\": 2,\n                \"product_name\": \"Kola\",\n                \"quantity\": 3,\n                \"unit_price\": 40.0,\n                \"line_total\": 120.0\n            },\n            {\n                \"product_id\": 5,\n                \"product_name\": \"Köfte\",\n                \"quantity\": 1,\n                \"unit_price\": 110.0,\n                \"line_total\": 110.0\n            }\n        ],\n        \"cancelled\": {\n            \"products\": [\n                {\n                    \"product_id\": 7,\n                    \"product_name\": \"Ayran\",\n                    \"quantity\": 2,\n                    \"unit_price\": 25.0,\n                    \"line_total\": 50.0\n                }\n            ],\n            \"orders\": [\n                {\n                    \"id\": 4,\n                    \"status\": \"cancelled\",\n                    \"created_at\": \"2026-12-21T18:52:40.118230+00:00\",\n                    \"user\": {\n                        \"id\": 1,\n                        \"username\": \"admin\"\n                    }\n                }\n            ]\n        }\n    }\n}"
+            },
+            {
+              "name": "Not Found - 404",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "NOT FOUND",
+              "code": 404,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"Check not found\",\n    \"code\": 404\n}"
+            }
+          ]
+        },
+        {
+          "name": "Set Check Products",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"products\": [\n    {\n      \"product_id\": 2,\n      \"quantity\": 3\n    },\n    {\n      \"product_id\": 9,\n      \"quantity\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/checks/:check_id/products",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checks",
+                ":check_id",
+                "products"
+              ],
+              "variable": [
+                {
+                  "key": "check_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Sets the final quantity of each given product on the check; products not in the list are not touched. An increase is added as a cash desk item at the product's current price. A decrease is taken from cash desk items first, then from the newest order items. 0 removes the product. Orders (the kitchen record) are never changed. Only open checks. Admin and service staff."
+          },
+          "response": [
+            {
+              "name": "Success - 200",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"products\": [\n    {\n      \"product_id\": 2,\n      \"quantity\": 3\n    },\n    {\n      \"product_id\": 9,\n      \"quantity\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/products",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "products"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"table_id\": 1,\n        \"status\": \"open\",\n        \"created_at\": \"2026-12-21T18:40:12.512330+00:00\",\n        \"closed_at\": null,\n        \"total\": 230.0,\n        \"products\": [\n            {\n                \"product_id\": 2,\n                \"product_name\": \"Kola\",\n                \"quantity\": 3,\n                \"unit_price\": 40.0,\n                \"line_total\": 120.0\n            },\n            {\n                \"product_id\": 5,\n                \"product_name\": \"Köfte\",\n                \"quantity\": 1,\n                \"unit_price\": 110.0,\n                \"line_total\": 110.0\n            }\n        ],\n        \"cancelled\": {\n            \"products\": [\n                {\n                    \"product_id\": 7,\n                    \"product_name\": \"Ayran\",\n                    \"quantity\": 2,\n                    \"unit_price\": 25.0,\n                    \"line_total\": 50.0\n                }\n            ],\n            \"orders\": [\n                {\n                    \"id\": 4,\n                    \"status\": \"cancelled\",\n                    \"created_at\": \"2026-12-21T18:52:40.118230+00:00\",\n                    \"user\": {\n                        \"id\": 1,\n                        \"username\": \"admin\"\n                    }\n                }\n            ]\n        }\n    }\n}"
+            },
+            {
+              "name": "Bad Request - 400",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"products\": [\n    {\n      \"product_id\": 2,\n      \"quantity\": 3\n    },\n    {\n      \"product_id\": 9,\n      \"quantity\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/products",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "products"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "BAD REQUEST",
+              "code": 400,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Validation Error\",\n    \"message\": {\n        \"products\": {\n            \"0\": {\n                \"quantity\": [\n                    \"Must be greater than or equal to 0.\"\n                ]\n            }\n        }\n    },\n    \"code\": 400\n}"
+            },
+            {
+              "name": "Not Found - 404",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"products\": [\n    {\n      \"product_id\": 2,\n      \"quantity\": 3\n    },\n    {\n      \"product_id\": 9,\n      \"quantity\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/products",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "products"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "NOT FOUND",
+              "code": 404,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Not Found\",\n    \"message\": \"Product not found: [999]\",\n    \"code\": 404\n}"
+            },
+            {
+              "name": "Conflict - 409",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"products\": [\n    {\n      \"product_id\": 2,\n      \"quantity\": 3\n    },\n    {\n      \"product_id\": 9,\n      \"quantity\": 0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/products",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "products"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Check is already paid\",\n    \"code\": 409\n}"
+            }
+          ]
+        },
+        {
+          "name": "Pay Check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/checks/:check_id/paid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checks",
+                ":check_id",
+                "paid"
+              ],
+              "variable": [
+                {
+                  "key": "check_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Closes the open check as paid and frees the table. No body. A check with total 0 can be paid. The next order of the table opens a new check. Admin and service staff."
+          },
+          "response": [
+            {
+              "name": "Success - 200",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/paid",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "paid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"table_id\": 1,\n        \"status\": \"paid\",\n        \"created_at\": \"2026-12-21T18:40:12.512330+00:00\",\n        \"closed_at\": \"2026-12-21T19:05:00.000000+00:00\",\n        \"total\": 230.0,\n        \"products\": [\n            {\n                \"product_id\": 2,\n                \"product_name\": \"Kola\",\n                \"quantity\": 3,\n                \"unit_price\": 40.0,\n                \"line_total\": 120.0\n            },\n            {\n                \"product_id\": 5,\n                \"product_name\": \"Köfte\",\n                \"quantity\": 1,\n                \"unit_price\": 110.0,\n                \"line_total\": 110.0\n            }\n        ],\n        \"cancelled\": {\n            \"products\": [\n                {\n                    \"product_id\": 7,\n                    \"product_name\": \"Ayran\",\n                    \"quantity\": 2,\n                    \"unit_price\": 25.0,\n                    \"line_total\": 50.0\n                }\n            ],\n            \"orders\": [\n                {\n                    \"id\": 4,\n                    \"status\": \"cancelled\",\n                    \"created_at\": \"2026-12-21T18:52:40.118230+00:00\",\n                    \"user\": {\n                        \"id\": 1,\n                        \"username\": \"admin\"\n                    }\n                }\n            ]\n        }\n    }\n}"
+            },
+            {
+              "name": "Conflict - 409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/paid",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "paid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Check is already paid\",\n    \"code\": 409\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel Check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/checks/:check_id/cancelled",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "checks",
+                ":check_id",
+                "cancelled"
+              ],
+              "variable": [
+                {
+                  "key": "check_id",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Closes the open check as cancelled and frees the table. No body. Its items are kept. Admin and service staff."
+          },
+          "response": [
+            {
+              "name": "Success - 200",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/cancelled",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "cancelled"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"server_time\": \"2026-12-21T19:05:00.000000+00:00\",\n    \"data\": {\n        \"id\": 1,\n        \"table_id\": 1,\n        \"status\": \"cancelled\",\n        \"created_at\": \"2026-12-21T18:40:12.512330+00:00\",\n        \"closed_at\": \"2026-12-21T19:05:00.000000+00:00\",\n        \"total\": 230.0,\n        \"products\": [\n            {\n                \"product_id\": 2,\n                \"product_name\": \"Kola\",\n                \"quantity\": 3,\n                \"unit_price\": 40.0,\n                \"line_total\": 120.0\n            },\n            {\n                \"product_id\": 5,\n                \"product_name\": \"Köfte\",\n                \"quantity\": 1,\n                \"unit_price\": 110.0,\n                \"line_total\": 110.0\n            }\n        ],\n        \"cancelled\": {\n            \"products\": [\n                {\n                    \"product_id\": 7,\n                    \"product_name\": \"Ayran\",\n                    \"quantity\": 2,\n                    \"unit_price\": 25.0,\n                    \"line_total\": 50.0\n                }\n            ],\n            \"orders\": [\n                {\n                    \"id\": 4,\n                    \"status\": \"cancelled\",\n                    \"created_at\": \"2026-12-21T18:52:40.118230+00:00\",\n                    \"user\": {\n                        \"id\": 1,\n                        \"username\": \"admin\"\n                    }\n                }\n            ]\n        }\n    }\n}"
+            },
+            {
+              "name": "Conflict - 409",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/checks/:check_id/cancelled",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "checks",
+                    ":check_id",
+                    "cancelled"
+                  ],
+                  "variable": [
+                    {
+                      "key": "check_id",
+                      "value": "1"
+                    }
+                  ]
+                }
+              },
+              "status": "CONFLICT",
+              "code": 409,
+              "_postman_previewlanguage": "Text",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n    \"error\": \"Conflict\",\n    \"message\": \"Check is already paid\",\n    \"code\": 409\n}"
             }
           ]
         }

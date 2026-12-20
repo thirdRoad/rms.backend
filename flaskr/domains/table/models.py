@@ -11,6 +11,7 @@ from flaskr.core.base.models import BaseModel
 from flaskr.core.utils import to_iso, utc_now
 
 if TYPE_CHECKING:
+    from flaskr.domains.check.models import Check
     from flaskr.domains.order.models import Order
 
 
@@ -35,6 +36,11 @@ class Table(BaseModel):
     )
 
     orders: Mapped[list["Order"]] = relationship(back_populates="table")
+    checks: Mapped[list["Check"]] = relationship(back_populates="table")
+
+    def set_status(self, status: TableStatus) -> None:
+        self.status = status
+        self.last_updated = utc_now()
 
     @property
     def serialize(self) -> Dict:
