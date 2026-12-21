@@ -8,6 +8,7 @@ from flaskr.domains.table.services import TableService
 from flaskr.domains.table.validators import (
     TableCreateValidator,
     TableFilterValidator,
+    TableMoveValidator,
     TableSortValidator,
     TableUpdateValidator,
 )
@@ -77,6 +78,19 @@ class TableCheckAPI(BaseRoutes):
         return self.format_response(data=response)
 
 
+class TableMoveAPI(BaseRoutes):
+    service = CheckService()
+    validator = TableMoveValidator()
+
+    @role_required("admin", "service_staff")
+    def post(self, table_id: int):  # Move the open check and its orders
+        data = self.validator.validate_data(data=request.get_json())
+        response = self.service.move_to_table(
+            table_id=table_id, target_table_id=data["target_table_id"]
+        )
+        return self.format_response(data=response)
+
+
 bp.add_url_rule(
     "/", view_func=TableListAPI.as_view("table_list_api"), methods=["GET", "POST"]
 )
@@ -112,4 +126,10 @@ bp.add_url_rule(
     "/<int:table_id>/check",
     view_func=TableCheckAPI.as_view("table_check_api"),
     methods=["GET"],
+)
+
+bp.add_url_rule(
+    "/<int:table_id>/move",
+    view_func=TableMoveAPI.as_view("table_move_api"),
+    methods=["POST"],
 )

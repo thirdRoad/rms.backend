@@ -7,7 +7,7 @@ from werkzeug.exceptions import BadRequest, Conflict, NotFound
 from flaskr.domains.category.models import Category
 from flaskr.domains.check.models import Check, CheckItem, CheckStatus
 from flaskr.domains.check.services import CheckService
-from flaskr.domains.order.models import OrderItem
+from flaskr.domains.order.models import Order, OrderItem
 from flaskr.domains.order.services import OrderService
 from flaskr.domains.product.models import Product
 from flaskr.domains.role.models import Role
@@ -446,3 +446,136 @@ class TestCheckService(BaseTestCase):
     def create_check(self) -> int:
         with self.app.test_request_context():
             return self.domain.create_new_check({"table_id": self.table_id})["id"]
+
+    # --- moving a table's check ---
+
+    def new_table(self, status: TableStatus = TableStatus.AVAILABLE) -> int:
+        table = Table(status=status)
+        self.db.session.add(table)
+        self.db.session.commit()
+        return table.id
+
+    def move(self, table_id: int, target_table_id: int) -> dict:
+        with self.app.test_request_context():
+            return self.domain.move_to_table(table_id, target_table_id)
+
+    def test_move_to_table_moves_check_and_its_orders(self):
+        first_id = self.create_order([(self.cola_id, 2)])
+        second_id = self.create_order([(self.kofte_id, 1)])
+        check_id = self.open_check_id()
+        target_id = self.new_table()
+
+        result = self.move(self.table_id, target_id)
+
+        assert result["id"] == check_id
+        assert result["table_id"] == target_id
+        assert result["total"] == 190.0
+        self.db.session.expire_all()
+        assert self.db.session.get(Check, check_id).table_id == target_id
+        for order_id in (first_id, second_id):
+            assert self.db.session.get(Order, order_id).table_id == target_id
+
+    def test_move_to_table_frees_source_and_occupies_target(self):
+        self.create_order([(self.cola_id, 1)])
+        target_id = self.new_table(status=TableStatus.RESERVED)
+
+        self.move(self.table_id, target_id)
+
+        self.db.session.expire_all()
+        assert self.db.session.get(Table, self.table_id).status == TableStatus.AVAILABLE
+        assert self.db.session.get(Table, target_id).status == TableStatus.OCCUPIED
+
+    def test_move_to_table_keeps_closed_checks_and_their_orders(self):
+        paid_order_id = self.create_order([(self.cola_id, 1)])
+        paid_check_id = self.open_check_id()
+        with self.app.test_request_context():
+            self.domain.update_check_status(paid_check_id, "paid")
+        open_order_id = self.create_order([(self.kofte_id, 1)])
+        target_id = self.new_table()
+
+        self.move(self.table_id, target_id)
+
+        self.db.session.expire_all()
+        assert self.db.session.get(Check, paid_check_id).table_id == self.table_id
+        assert self.db.session.get(Order, paid_order_id).table_id == self.table_id
+        assert self.db.session.get(Order, open_order_id).table_id == target_id
+
+    def test_move_to_table_moves_cancelled_order_and_cash_desk_items(self):
+        cancelled_id = self.create_order([(self.kofte_id, 1)])
+        self.cancel_order(cancelled_id)
+        self.set_products(self.open_check_id(), (self.water_id, 2))
+        target_id = self.new_table()
+
+        result = self.move(self.table_id, target_id)
+
+        assert [p["product_id"] for p in result["products"]] == [self.water_id]
+        assert [o["id"] for o in result["cancelled"]["orders"]] == [cancelled_id]
+        self.db.session.expire_all()
+        assert self.db.session.get(Order, cancelled_id).table_id == target_id
+
+    def test_move_to_table_twice_does_not_take_target_history(self):
+        target_id = self.new_table()
+        old_order_id = self.create_order([(self.water_id, 1)], table_id=target_id)
+        with self.app.test_request_context():
+            old_check = self.domain.get_open_check_of_table(target_id)
+            self.domain.update_check_status(old_check["id"], "paid")
+        moved_order_id = self.create_order([(self.cola_id, 1)])
+        third_id = self.new_table()
+
+        self.move(self.table_id, target_id)
+        self.move(target_id, third_id)
+
+        self.db.session.expire_all()
+        assert self.db.session.get(Order, moved_order_id).table_id == third_id
+        assert self.db.session.get(Order, old_order_id).table_id == target_id
+
+    def test_new_order_after_move_goes_to_moved_check(self):
+        self.create_order([(self.cola_id, 1)])
+        check_id = self.open_check_id()
+        target_id = self.new_table()
+        self.move(self.table_id, target_id)
+
+        self.create_order([(self.kofte_id, 1)], table_id=target_id)
+
+        products = {item.product_id for item in self.check_items(check_id)}
+        assert products == {self.cola_id, self.kofte_id}
+
+    def test_move_to_table_same_table_raises_400(self):
+        self.create_order([(self.cola_id, 1)])
+
+        with self.app.test_request_context():
+            with pytest.raises(BadRequest) as exc_info:
+                self.domain.move_to_table(self.table_id, self.table_id)
+
+        assert exc_info.value.description == "Target table must be a different table"
+
+    def test_move_to_table_without_open_check_raises_404(self):
+        target_id = self.new_table()
+
+        with self.app.test_request_context():
+            with pytest.raises(NotFound) as exc_info:
+                self.domain.move_to_table(self.table_id, target_id)
+
+        assert exc_info.value.description == f"Table {self.table_id} has no open check"
+
+    def test_move_to_unknown_table_raises_404(self):
+        self.create_order([(self.cola_id, 1)])
+
+        with self.app.test_request_context():
+            with pytest.raises(NotFound) as exc_info:
+                self.domain.move_to_table(self.table_id, 999)
+
+        assert exc_info.value.description == "Table not found"
+
+    def test_move_to_table_with_open_check_raises_409(self):
+        self.create_order([(self.cola_id, 1)])
+        target_id = self.new_table()
+        self.create_order([(self.kofte_id, 1)], table_id=target_id)
+
+        with self.app.test_request_context():
+            with pytest.raises(Conflict) as exc_info:
+                self.domain.move_to_table(self.table_id, target_id)
+
+        assert (
+            exc_info.value.description == f"Table {target_id} already has an open check"
+        )

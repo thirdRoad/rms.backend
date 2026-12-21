@@ -483,3 +483,90 @@ class TestTableListAPI(BaseTestCase):
         )
 
         assert res.status_code == 403
+
+    # --- moving a table's open check ---
+
+    def move(self, table_id: int, body: dict, *credentials: str):
+        return self.client.post(
+            f"/tables/{table_id}/move",
+            json=body,
+            headers=self.get_auth_headers(*credentials),
+        )
+
+    def test_move_table_returns_200_with_moved_check(self):
+        source_id = self.create_table(status=TableStatus.OCCUPIED)
+        target_id = self.create_table()
+        check_id = self.create_open_check(source_id)
+
+        res = self.move(source_id, {"target_table_id": target_id})
+
+        assert res.status_code == 200
+        assert res.json["data"]["id"] == check_id
+        assert res.json["data"]["table_id"] == target_id
+        assert db.session.get(Table, source_id).status == TableStatus.AVAILABLE
+        assert db.session.get(Table, target_id).status == TableStatus.OCCUPIED
+
+    def test_move_table_as_service_staff_returns_200(self):
+        source_id = self.create_table()
+        target_id = self.create_table()
+        self.create_open_check(source_id)
+
+        res = self.move(
+            source_id, {"target_table_id": target_id}, "testservice", "servicepass"
+        )
+
+        assert res.status_code == 200
+
+    def test_move_table_as_kitchen_staff_returns_403(self):
+        source_id = self.create_table()
+        target_id = self.create_table()
+        self.create_open_check(source_id)
+
+        res = self.move(
+            source_id, {"target_table_id": target_id}, "testkitchen", "kitchenpass"
+        )
+
+        assert res.status_code == 403
+
+    def test_move_table_without_target_returns_400(self):
+        source_id = self.create_table()
+
+        res = self.move(source_id, {})
+
+        assert res.status_code == 400
+
+    def test_move_table_to_itself_returns_400(self):
+        source_id = self.create_table()
+        self.create_open_check(source_id)
+
+        res = self.move(source_id, {"target_table_id": source_id})
+
+        assert res.status_code == 400
+
+    def test_move_table_without_open_check_returns_404(self):
+        source_id = self.create_table()
+        target_id = self.create_table()
+
+        res = self.move(source_id, {"target_table_id": target_id})
+
+        assert res.status_code == 404
+        assert res.json["message"] == f"Table {source_id} has no open check"
+
+    def test_move_table_to_unknown_table_returns_404(self):
+        source_id = self.create_table()
+        self.create_open_check(source_id)
+
+        res = self.move(source_id, {"target_table_id": 999})
+
+        assert res.status_code == 404
+
+    def test_move_table_to_table_with_open_check_returns_409(self):
+        source_id = self.create_table()
+        target_id = self.create_table()
+        self.create_open_check(source_id)
+        self.create_open_check(target_id)
+
+        res = self.move(source_id, {"target_table_id": target_id})
+
+        assert res.status_code == 409
+        assert res.json["message"] == f"Table {target_id} already has an open check"

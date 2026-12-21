@@ -33,12 +33,15 @@ class CheckService(BaseService):
             abort(409, description=f"Check is already {check.status.value}")
         return check
 
-    def get_open_check_of_table(self, table_id: int) -> Dict[str, Any]:
-        self.get_table_or_404(table_id)
+    def get_open_check_of_table_or_404(self, table_id: int) -> Check:
         check = self.repository.get_open_by_table(table_id)
         if check is None:
             abort(404, description=f"Table {table_id} has no open check")
-        return check.serialize_detail
+        return check
+
+    def get_open_check_of_table(self, table_id: int) -> Dict[str, Any]:
+        self.get_table_or_404(table_id)
+        return self.get_open_check_of_table_or_404(table_id).serialize_detail
 
     # not committed: saved together with what the caller adds to it
     def get_or_open_check(self, table: Table) -> Check:
@@ -132,6 +135,25 @@ class CheckService(BaseService):
 
         self.repository.add(check)
         return self.get_by_id(item_id=check_id)
+
+    # the open check and the orders on it move as they are; closed checks stay
+    def move_to_table(self, table_id: int, target_table_id: int) -> Dict[str, Any]:
+        if table_id == target_table_id:
+            abort(400, description="Target table must be a different table")
+        source = self.get_table_or_404(table_id)
+        target = self.get_table_or_404(target_table_id)
+        check = self.get_open_check_of_table_or_404(source.id)
+        if self.repository.get_open_by_table(target.id):
+            abort(409, description=f"Table {target.id} already has an open check")
+
+        check.table = target
+        for order in {i.order_item.order for i in check.items if i.is_from_order}:
+            order.table = target
+        source.set_status(TableStatus.AVAILABLE)
+        target.set_status(TableStatus.OCCUPIED)
+
+        self.repository.add(check)  # check, orders and tables in one commit
+        return self.get_by_id(item_id=check.id)
 
     def update_check_status(self, check_id: int, status: str) -> Dict[str, Any]:
         check = self.get_open_check(check_id)
