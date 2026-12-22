@@ -3,22 +3,32 @@ from flask import request
 from flaskr.core.base.routes import BaseRoutes
 from flaskr.core.decorators import role_required
 from flaskr.domains.user.services import UserService
-from flaskr.domains.user.validators import UserCreateValidator, UserUpdateValidator
+from flaskr.domains.user.validators import (
+    UserCreateValidator,
+    UserFilterValidator,
+    UserSortValidator,
+    UserUpdateValidator,
+)
 
 from . import bp
 
 
 class UserListAPI(BaseRoutes):
     service = UserService()
+    validator = UserCreateValidator()
+    filter_validator = UserFilterValidator()
+    sort_validator = UserSortValidator()
 
     @role_required("admin")
-    def get(self):  # Return all users
-        users_data = self.service.list_items()
+    def get(self):  # List users, filtered and sorted by query params
+        users_data = self.service.list_items(
+            filters=self.get_filters(), sort=self.get_sorting()
+        )
         return self.format_plural_response(data=users_data)
 
     @role_required("admin")
     def post(self):  # Post user
-        data = UserCreateValidator().validate_data(request.get_json())
+        data = self.validator.validate_data(request.get_json())
         new_user = self.service.create_new_user(data=data)
 
         response = self.format_response(data=new_user)
@@ -27,6 +37,7 @@ class UserListAPI(BaseRoutes):
 
 class UserDetailAPI(BaseRoutes):
     service = UserService()
+    validator = UserUpdateValidator()
 
     @role_required("admin")
     def get(self, user_id: int):  # Get user by id
@@ -35,7 +46,7 @@ class UserDetailAPI(BaseRoutes):
 
     @role_required("admin")
     def patch(self, user_id: int):  # update user information
-        data = UserUpdateValidator().validate_data(request.get_json())
+        data = self.validator.validate_data(request.get_json())
         response = self.service.update_item(item_id=user_id, data=data)
         return self.format_response(data=response)
 

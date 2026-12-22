@@ -1,6 +1,5 @@
-from werkzeug.security import generate_password_hash
-
 from flaskr.core.extensions import db
+from flaskr.core.security import hash_password
 from flaskr.domains.category.models import Category
 from flaskr.domains.product.models import Product
 from flaskr.domains.product.services import ProductService
@@ -24,21 +23,21 @@ class TestProductAPI(BaseTestCase):
         users = [
             User(
                 username="testadmin",
-                password=generate_password_hash("adminpass"),
+                password=hash_password("adminpass"),
                 display_name="Admin",
                 email="admin@test.com",
                 role_id=admin_role.id,
             ),
             User(
                 username="teststaff",
-                password=generate_password_hash("staffpass"),
+                password=hash_password("staffpass"),
                 display_name="Staff",
                 email="staff@test.com",
                 role_id=staff_role.id,
             ),
             User(
                 username="testkitchen",
-                password=generate_password_hash("kitchenpass"),
+                password=hash_password("kitchenpass"),
                 display_name="Kitchen",
                 email="kitchen@test.com",
                 role_id=kitchen_role.id,
@@ -88,7 +87,6 @@ class TestProductAPI(BaseTestCase):
         payload = {
             "name": "Cheeseburger",
             "price": 12.5,
-            "stock": 20,
             "category_id": category_id,
         }
 
@@ -101,9 +99,23 @@ class TestProductAPI(BaseTestCase):
         assert res.status_code == 201
         assert res.json["data"]["name"] == "Cheeseburger"
         assert res.json["data"]["price"] == 12.5
-        assert res.json["data"]["stock"] == 20
+        assert res.json["data"]["stock"] is None
         assert "id" in res.json["data"]
         assert "created_at" in res.json["data"]
+
+    def test_price_is_rounded_to_two_decimals_and_returned_as_number(self):
+        res = self.client.post(
+            "/products/",
+            json={
+                "name": "Ayran",
+                "price": 12.345,
+                "category_id": self.create_category(name="Drinks"),
+            },
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 201
+        assert res.json["data"]["price"] == 12.35
 
     def test_create_duplicate_product_returns_409(self):
         category_id = self.create_category(name="Burgers")
@@ -114,14 +126,44 @@ class TestProductAPI(BaseTestCase):
             json={
                 "name": "Cheeseburger",
                 "price": 15.0,
-                "stock": 10,
                 "category_id": category_id,
             },
             headers=self.get_auth_headers(),
         )
 
         assert res.status_code == 409
-        assert "already exists" in res.json["message"]
+        assert "Product with name 'Cheeseburger' already exists" in res.json["message"]
+
+    def test_create_product_with_nonexistent_category_returns_404(self):
+        res = self.client.post(
+            "/products/",
+            json={
+                "name": "Tost",
+                "price": 10.0,
+                "category_id": 999,
+            },
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 404
+        assert res.json["message"] == "Category not found"
+
+    def test_create_product_with_stock_returns_400(self):
+        category_id = self.create_category(name="Burgers")
+
+        res = self.client.post(
+            "/products/",
+            json={
+                "name": "Cheeseburger",
+                "price": 12.5,
+                "stock": 20,
+                "category_id": category_id,
+            },
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 400
+        assert res.json["message"] == {"stock": ["Unknown field."]}
 
     def test_create_product_missing_required_fields_returns_400(self):
         res = self.client.post(
@@ -136,7 +178,7 @@ class TestProductAPI(BaseTestCase):
     def test_create_product_without_token_returns_401(self):
         res = self.client.post(
             "/products/",
-            json={"name": "Unauthorized Product", "price": 10.0, "stock": 5},
+            json={"name": "Unauthorized Product", "price": 10.0},
         )
 
         assert res.status_code == 401
@@ -149,7 +191,6 @@ class TestProductAPI(BaseTestCase):
             json={
                 "name": "Cola",
                 "price": 5.0,
-                "stock": 50,
                 "category_id": category_id,
             },
             headers=self.get_auth_headers("teststaff", "staffpass"),
@@ -241,14 +282,13 @@ class TestProductAPI(BaseTestCase):
 
         res = self.client.patch(
             f"/products/{product_id}",
-            json={"name": "Pizza", "price": 14.0, "stock": 8},
+            json={"name": "Pizza", "price": 14.0},
             headers=self.get_auth_headers(),
         )
 
         assert res.status_code == 200
         assert res.json["data"]["name"] == "Pizza"
         assert res.json["data"]["price"] == 14.0
-        assert res.json["data"]["stock"] == 8
 
         get_res = self.client.get(
             f"/products/{product_id}",
@@ -264,6 +304,38 @@ class TestProductAPI(BaseTestCase):
         )
 
         assert res.status_code == 404
+
+    def test_update_product_name_to_existing_name_returns_409(self):
+        self.create_product(name="Pizza")
+        product_id = self.create_product(name="Burger")
+
+        res = self.client.patch(
+            f"/products/{product_id}",
+            json={"name": "Pizza"},
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 409
+        assert res.json["error"] == "Conflict"
+
+        get_res = self.client.get(
+            f"/products/{product_id}",
+            headers=self.get_auth_headers(),
+        )
+        assert get_res.status_code == 200
+        assert get_res.json["data"]["name"] == "Burger"
+
+    def test_update_product_with_nonexistent_category_returns_404(self):
+        product_id = self.create_product(name="Pizza", price=10.0, stock=5)
+
+        res = self.client.patch(
+            f"/products/{product_id}",
+            json={"category_id": 999},
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 404
+        assert res.json["message"] == "Category not found"
 
     def test_update_product_as_kitchen_staff_returns_403(self):
         product_id = self.create_product(name="Ice Cream")

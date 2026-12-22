@@ -5,6 +5,8 @@ from flaskr.core.decorators import role_required
 from flaskr.domains.product.services import ProductService
 from flaskr.domains.product.validators import (
     ProductCreateValidator,
+    ProductFilterValidator,
+    ProductSortValidator,
     ProductUpdateValidator,
 )
 
@@ -13,15 +15,20 @@ from . import bp
 
 class ProductListAPI(BaseRoutes):
     service = ProductService()
+    validator = ProductCreateValidator()
+    filter_validator = ProductFilterValidator()
+    sort_validator = ProductSortValidator()
 
     @role_required("admin", "service_staff")
-    def get(self):  # List al product
-        users_data = self.service.list_items()
-        return self.format_plural_response(data=users_data)
+    def get(self):  # List products, filtered and sorted by query params
+        products_data = self.service.list_items(
+            filters=self.get_filters(), sort=self.get_sorting()
+        )
+        return self.format_plural_response(data=products_data)
 
     @role_required("admin")
     def post(self):  # Post product
-        data = ProductCreateValidator().validate_data(request.get_json())
+        data = self.validator.validate_data(request.get_json())
         new_product = self.service.create_new_product(data=data)
 
         response = self.format_response(data=new_product)
@@ -30,6 +37,7 @@ class ProductListAPI(BaseRoutes):
 
 class ProductDetailAPI(BaseRoutes):
     service = ProductService()
+    validator = ProductUpdateValidator()
 
     @role_required("admin", "service_staff")
     def get(self, product_id: int):  # Get product by id
@@ -38,7 +46,7 @@ class ProductDetailAPI(BaseRoutes):
 
     @role_required("admin")
     def patch(self, product_id: int):  # Update product information
-        data = ProductUpdateValidator().validate_data(request.get_json())
+        data = self.validator.validate_data(request.get_json())
         response = self.service.update_item(item_id=product_id, data=data)
         return self.format_response(data=response)
 

@@ -2,23 +2,28 @@ from typing import Any, Dict, Generic, List, Type, TypeVar
 
 from flask import abort
 
+from flaskr.core.errors import not_found
+
 T = TypeVar("T")
 
 
 class BaseService(Generic[T]):
     repository: Type[T]
+    domain: None | str = None  # e.g. "Order" -> "Order not found"
+
+    def get_or_404(self, item_id: int) -> Any:
+        item = self.repository.get_by_id(item_id=item_id)
+        if item is None:
+            not_found(self.domain)
+        return item
 
     def get_by_id(self, item_id: int) -> Any | None:
-        item = self.repository.get_by_id(item_id=item_id)
+        return self.get_or_404(item_id).serialize_detail
 
-        if item is None:
-            abort(404, description="There is no item")
-
-        response = item.serialize
-        return response
-
-    def list_items(self) -> List:
-        items = self.repository.get_all()
+    def list_items(
+        self, filters: None | Dict[str, Any] = None, sort: None | List[str] = None
+    ) -> List:
+        items = self.repository.get_all(filters=filters, sort=sort)
         return [item.serialize for item in items]
 
     def create_new_item(
@@ -35,8 +40,9 @@ class BaseService(Generic[T]):
         ):
             abort(
                 code=409,
-                description=f"already exists"
-                f" detail: id -> {existing_item.serialize.get("id")}",
+                description=f"{model_class.__name__} with {column_name}"
+                f" '{unique_key}' already exists"
+                f" (id: {existing_item.serialize.get("id")})",
             )
 
         new_item = self.repository.add(model_class(**kwargs))
