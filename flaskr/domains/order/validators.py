@@ -29,14 +29,6 @@ class OrderCreateValidator(OrderValidator):
     pass
 
 
-class OrderUpdateValidator(BaseValidator):
-    items = fields.List(
-        fields.Nested(OrderItemValidator),
-        required=True,
-        validate=validate.Length(min=1),
-    )
-
-
 class OrderFilterValidator(BaseFilterValidator):
     status = fields.Enum(OrderStatus, by_value=True)  # ?status=preparation
     user_id = fields.Int(

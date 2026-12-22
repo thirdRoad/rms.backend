@@ -1,6 +1,7 @@
 import pytest
-from werkzeug.exceptions import NotFound
+from werkzeug.exceptions import Conflict, NotFound
 
+from flaskr.domains.check.models import Check
 from flaskr.domains.table.models import Table, TableStatus
 from flaskr.domains.table.services import TableService
 from tests.base import BaseTestCase
@@ -60,3 +61,30 @@ class TestTableService(BaseTestCase):
 
             assert exc_info.value.code == 404
             assert "There is no item" in exc_info.value.description
+
+    def test_update_status_changes_status(self):
+        table_id = self.seed_table()
+
+        with self.app.test_request_context():
+            result = self.domain.update_status(table_id, TableStatus.RESERVED)
+
+        assert result["status"] == "reserved"
+
+    def test_update_status_with_open_check_raises_409(self):
+        table_id = self.seed_table(status=TableStatus.OCCUPIED)
+        self.db.session.add(Check(table_id=table_id))
+        self.db.session.commit()
+
+        with self.app.test_request_context():
+            for status in (TableStatus.AVAILABLE, TableStatus.RESERVED):
+                with pytest.raises(Conflict) as exc_info:
+                    self.domain.update_status(table_id, status)
+
+                assert (
+                    exc_info.value.description == f"Table {table_id} has an open check"
+                )
+
+    def test_update_status_not_found(self):
+        with self.app.test_request_context():
+            with pytest.raises(NotFound):
+                self.domain.update_status(55, TableStatus.AVAILABLE)

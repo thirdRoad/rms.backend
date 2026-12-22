@@ -1,3 +1,4 @@
+from decimal import ROUND_HALF_UP
 from typing import Any
 
 from marshmallow import ValidationError, fields, validate, validates_schema
@@ -17,7 +18,12 @@ class ProductValidator(BaseValidator):
         validate=validate.Length(min=1, max=50),
         metadata={FieldOption.STRIP: True},
     )
-    price = fields.Float(required=True, validate=validate.Range(min=0))
+    price = fields.Decimal(
+        places=2,
+        rounding=ROUND_HALF_UP,
+        required=True,
+        validate=validate.Range(min=0),
+    )
     category_id = fields.Int(required=True, validate=validate.Range(min=1))
 
 
@@ -43,11 +49,11 @@ class ProductFilterValidator(BaseFilterValidator):
         validate=validate.Range(min=1),
         metadata={FieldOption.COLUMN: "category_id"},
     )
-    price_min = fields.Float(
+    price_min = fields.Decimal(
         validate=validate.Range(min=0),
         metadata={FieldOption.COLUMN: "price", FieldOption.LOOKUP: Lookup.GTE},
     )
-    price_max = fields.Float(
+    price_max = fields.Decimal(
         validate=validate.Range(min=0),
         metadata={FieldOption.COLUMN: "price", FieldOption.LOOKUP: Lookup.LTE},
     )

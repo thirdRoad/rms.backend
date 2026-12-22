@@ -1,6 +1,6 @@
 from typing import Any
 
-from marshmallow import ValidationError, fields, validates_schema
+from marshmallow import ValidationError, fields, validate, validates_schema
 
 from flaskr.core.base.filters import Lookup
 from flaskr.core.base.validators import (
@@ -27,6 +27,10 @@ class TableUpdateValidator(
     def require_any_field(self, data: dict[str, Any], **kwargs) -> None:
         if not data:
             raise ValidationError("At least one field must be provided.")
+
+
+class TableMoveValidator(BaseValidator):
+    target_table_id = fields.Int(required=True, validate=validate.Range(min=1))
 
 
 class TableFilterValidator(BaseFilterValidator):
