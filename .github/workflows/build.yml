@@ -2,14 +2,14 @@ name: Build
 
 on:
   push:
-    branches: [develop]
+    branches: ["**"]
   pull_request:
-    branches: [develop]
+    branches: [develop, master]
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -40,18 +40,56 @@ jobs:
         run: poetry install --no-root --no-interaction
 
       - name: Run tests
-        run: poetry run pytest -v
+        run: poetry run pytest -v --cov --cov-report=xml
+
+      - name: Upload coverage
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage.xml
+          retention-days: 1
+          if-no-files-found: error
+
+  sonarqube:
+    name: SonarQube
+    runs-on: ubuntu-latest
+    needs: test
+    # SONAR_HOST_URL degiskeni tanimlanana kadar atlanir
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref == 'master'
+      && vars.SONAR_HOST_URL != ''
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download coverage
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage
+
+      - name: Scan and wait for quality gate
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dsonar.qualitygate.wait=true
 
   trivy-fs:
     name: Trivy - Repository Security Scan
     runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.base_ref == 'master'
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Security report
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
           scan-type: fs
@@ -72,10 +110,26 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
+      - name: Fail on fixable CRITICAL findings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          skip-setup-trivy: true
+
   build-image:
     name: Build & Scan Docker Image
     runs-on: ubuntu-latest
-    needs: [test, trivy-fs]
+    needs: test
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == 'master')
+      || (github.event_name == 'push' && github.ref == 'refs/heads/master')
 
     permissions:
       contents: read
@@ -106,7 +160,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Security report
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
           image-ref: ${{ steps.image.outputs.name }}:${{ github.sha }}
@@ -127,7 +181,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Generate CycloneDX SBOM
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: ${{ env.TRIVY_VERSION }}
           image-ref: ${{ steps.image.outputs.name }}:${{ github.sha }}
@@ -144,6 +198,18 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      - name: Fail on fixable CRITICAL findings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ steps.image.outputs.name }}:${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"
+          skip-setup-trivy: true
+
       - name: Log in to GHCR
         if: github.event_name == 'push'
         uses: docker/login-action@v4
@@ -157,15 +223,18 @@ jobs:
         env:
           IMAGE: ${{ steps.image.outputs.name }}
         run: |
-          docker tag "$IMAGE:${GITHUB_SHA}" "$IMAGE:develop"
+          docker tag "$IMAGE:${GITHUB_SHA}" "$IMAGE:latest"
           docker push "$IMAGE:${GITHUB_SHA}"
-          docker push "$IMAGE:develop"
+          docker push "$IMAGE:latest"
 
   security-report:
     name: Security Report
     runs-on: ubuntu-latest
     needs: [trivy-fs, build-image]
-    if: always()
+    if: >-
+      always()
+      && ((github.event_name == 'pull_request' && github.base_ref == 'master')
+      || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
 
     steps:
       - name: Download reports
@@ -200,6 +269,7 @@ jobs:
             echo "# Trivy Security Report"
             echo ""
             echo "Severity: CRITICAL, HIGH. Vulnerabilities without a published fix are hidden."
+            echo "Fixable CRITICAL findings fail the pipeline."
             echo ""
             section "Repository (dependencies, Dockerfile, secrets)" "$FS_RESULT" reports/trivy-fs.txt
             section "Docker image (OS packages, Python packages, secrets, licenses)" "$IMAGE_RESULT" reports/trivy-image.txt
