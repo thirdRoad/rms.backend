@@ -34,6 +34,7 @@ def register_blueprints(app: Flask):  # Registration to endpoints. --SOLID--
 
         try:
             domain = importlib.import_module(domain_path)
+            importlib.import_module(f"{domain_path}.routes")  # adds endpoints to bp
             if hasattr(domain, "bp") and isinstance(domain.bp, Blueprint):
                 blueprint = domain.bp
                 app.register_blueprint(blueprint)
