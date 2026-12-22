@@ -103,6 +103,20 @@ class TestProductAPI(BaseTestCase):
         assert "id" in res.json["data"]
         assert "created_at" in res.json["data"]
 
+    def test_price_is_rounded_to_two_decimals_and_returned_as_number(self):
+        res = self.client.post(
+            "/products/",
+            json={
+                "name": "Ayran",
+                "price": 12.345,
+                "category_id": self.create_category(name="Drinks"),
+            },
+            headers=self.get_auth_headers(),
+        )
+
+        assert res.status_code == 201
+        assert res.json["data"]["price"] == 12.35
+
     def test_create_duplicate_product_returns_409(self):
         category_id = self.create_category(name="Burgers")
         self.create_product(name="Cheeseburger", category_id=category_id)

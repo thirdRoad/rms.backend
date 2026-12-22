@@ -28,6 +28,8 @@ class OrderService(BaseService):
         new_status = OrderStatus(status)
         if order.status == new_status:
             abort(409, description=f"Order is already {new_status.value}")
+        if order.status == OrderStatus.CANCELLED:  # final, cannot be reopened
+            abort(409, description="A cancelled order cannot be reopened")
         if new_status == OrderStatus.CANCELLED:
             self.check_service.ensure_order_check_open(order)
 
@@ -78,32 +80,6 @@ class OrderService(BaseService):
         # the items are written to the table's open check in the same commit
         self.check_service.add_order(table=table, order=order)
         return self.repository.add(order).serialize
-
-    # body is the final item list: update existing, add new, remove the missing ones
-    def update_order_items(
-        self, order_id: int, items: List[Dict[str, Any]]
-    ) -> List[Dict[str, Any]]:
-        order = self.get_or_404(order_id)
-        self.check_service.ensure_order_check_open(order)
-        products = self.get_products(items)
-
-        existing = {item.product_id: item for item in order.items}
-        new_items = []
-        for item in items:
-            order_item = existing.get(item["product_id"]) or OrderItem(
-                product_id=item["product_id"],
-                unit_price=products[item["product_id"]].price,
-            )
-            order_item.quantity = item["quantity"]
-            new_items.append(order_item)
-
-        self.repository.update(item_id=order_id, data={"items": new_items})
-        return self.get_order_items(order_id=order_id)
-
-    def delete_order_products(self, item_id: int) -> bool:
-        order = self.get_or_404(item_id)
-        self.check_service.ensure_order_check_open(order)
-        return self.repository.update(item_id=item_id, data={"items": []})
 
     def delete_item(self, item_id: int) -> bool:
         order = self.get_or_404(item_id)

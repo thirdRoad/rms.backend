@@ -404,10 +404,6 @@ class TestCheckService(BaseTestCase):
 
         changes = [
             lambda: self.order_service.update_order_status(order_id, "cancelled"),
-            lambda: self.order_service.update_order_items(
-                order_id, [{"product_id": self.cola_id, "quantity": 1}]
-            ),
-            lambda: self.order_service.delete_order_products(order_id),
             lambda: self.order_service.delete_item(order_id),
         ]
         expected = f"Order {order_id} belongs to a paid check"
@@ -416,6 +412,29 @@ class TestCheckService(BaseTestCase):
                 with pytest.raises(Conflict) as exc_info:
                     change()
             assert exc_info.value.description == expected
+
+    def test_cancelled_order_cannot_change_a_paid_check(self):
+        self.create_order([(self.cola_id, 1)])
+        cancelled_id = self.create_order([(self.kofte_id, 1)])
+        self.cancel_order(cancelled_id)
+        check_id = self.open_check_id()
+
+        with self.app.test_request_context():
+            self.domain.update_check_status(check_id, "paid")
+            with pytest.raises(Conflict):
+                self.order_service.update_order_status(cancelled_id, "preparation")
+
+            assert self.domain.get_by_id(check_id)["total"] == 40.0
+
+    def test_order_whose_products_left_the_paid_check_cannot_be_cancelled(self):
+        order_id = self.create_order([(self.cola_id, 1)])
+        check_id = self.open_check_id()
+        self.set_products(check_id, (self.cola_id, 0))
+
+        with self.app.test_request_context():
+            self.domain.update_check_status(check_id, "paid")
+            with pytest.raises(Conflict):
+                self.order_service.update_order_status(order_id, "cancelled")
 
     def test_order_of_closed_check_can_still_move_between_kitchen_statuses(self):
         order_id = self.create_order([(self.cola_id, 2)])
@@ -512,6 +531,17 @@ class TestCheckService(BaseTestCase):
         assert [o["id"] for o in result["cancelled"]["orders"]] == [cancelled_id]
         self.db.session.expire_all()
         assert self.db.session.get(Order, cancelled_id).table_id == target_id
+
+    def test_move_to_table_moves_order_whose_products_left_the_check(self):
+        order_id = self.create_order([(self.cola_id, 1)])
+        self.create_order([(self.kofte_id, 1)])
+        self.set_products(self.open_check_id(), (self.cola_id, 0))
+        target_id = self.new_table()
+
+        self.move(self.table_id, target_id)
+
+        self.db.session.expire_all()
+        assert self.db.session.get(Order, order_id).table_id == target_id
 
     def test_move_to_table_twice_does_not_take_target_history(self):
         target_id = self.new_table()

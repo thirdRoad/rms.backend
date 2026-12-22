@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING, Dict
 
-from sqlalchemy import DateTime, Float, Integer, String
+from sqlalchemy import DateTime, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from flaskr.core.base.models import BaseModel, mapped_foreign_key
@@ -21,7 +22,7 @@ class Product(BaseModel):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
-    price: Mapped[float] = mapped_column(Float, default=0)
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0)
     stock: Mapped[int | None] = mapped_column(Integer, default=None, nullable=True)
 
     category_id: Mapped[int] = mapped_foreign_key("category.id")
@@ -36,7 +37,7 @@ class Product(BaseModel):
             "id": self.id,
             "name": self.name,
             "created_at": to_iso(self.created_at),
-            "price": self.price,
+            "price": float(self.price),
             "stock": self.stock,
         }
 

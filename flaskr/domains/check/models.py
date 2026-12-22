@@ -1,10 +1,11 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Dict, List
 
 from sqlalchemy import DateTime
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import Float, ForeignKey, Index, Integer, text
+from sqlalchemy import ForeignKey, Index, Integer, Numeric, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from flaskr.core.base.models import BaseModel, mapped_foreign_key
@@ -48,6 +49,7 @@ class Check(BaseModel):
 
     table_id: Mapped[int] = mapped_foreign_key("tables.id")
     table: Mapped["Table"] = relationship(back_populates="checks")
+    orders: Mapped[list["Order"]] = relationship(back_populates="check")
 
     # removed items are deleted (delete-orphan)
     items: Mapped[list["CheckItem"]] = relationship(
@@ -70,10 +72,21 @@ class Check(BaseModel):
                 },
             )
             line["quantity"] += item.quantity
-            line["unit_price"] = round(item.unit_price, 2)
+            line["unit_price"] = item.unit_price
         for line in lines.values():
-            line["line_total"] = round(line["quantity"] * line["unit_price"], 2)
+            line["line_total"] = line["quantity"] * line["unit_price"]
         return list(lines.values())
+
+    @staticmethod
+    def serialize_lines(lines: List[Dict]) -> List[Dict]:
+        return [
+            {
+                **line,
+                "unit_price": float(line["unit_price"]),
+                "line_total": float(line["line_total"]),
+            }
+            for line in lines
+        ]
 
     @property
     def billable_items(self) -> List["CheckItem"]:
@@ -88,8 +101,8 @@ class Check(BaseModel):
         return self.merge_by_product(self.billable_items)
 
     @property
-    def total(self) -> float:
-        return round(sum((line["line_total"] for line in self.products), 0.0), 2)
+    def total(self) -> Decimal:
+        return sum((line["line_total"] for line in self.products), Decimal(0))
 
     @property
     def cancelled_orders(self) -> List["Order"]:
@@ -104,16 +117,18 @@ class Check(BaseModel):
             "status": self.status.value,
             "created_at": to_iso(self.created_at),
             "closed_at": to_iso(self.closed_at),
-            "total": self.total,
+            "total": float(self.total),
         }
 
     @property
     def serialize_detail(self) -> Dict:
         return {
             **self.serialize,
-            "products": self.products,
+            "products": self.serialize_lines(self.products),
             "cancelled": {
-                "products": self.merge_by_product(self.cancelled_items),
+                "products": self.serialize_lines(
+                    self.merge_by_product(self.cancelled_items)
+                ),
                 "orders": [
                     {
                         "id": order.id,
@@ -132,7 +147,7 @@ class CheckItem(BaseModel):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    unit_price: Mapped[float] = mapped_column(Float, nullable=False)
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
 
     check_id: Mapped[int] = mapped_foreign_key("checks.id")
     check: Mapped["Check"] = relationship(back_populates="items")

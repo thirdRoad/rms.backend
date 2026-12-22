@@ -1,17 +1,18 @@
 from datetime import datetime
+from decimal import Decimal
 from enum import Enum
 from typing import TYPE_CHECKING, Dict
 
 from sqlalchemy import DateTime
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import Float, Integer, UniqueConstraint
+from sqlalchemy import Integer, Numeric, UniqueConstraint
 from sqlalchemy.orm import Mapped, relationship
 
 from flaskr.core.base.models import BaseModel, mapped_column, mapped_foreign_key
 from flaskr.core.utils import to_iso, utc_now
 
 if TYPE_CHECKING:
-    from flaskr.domains.check.models import CheckItem
+    from flaskr.domains.check.models import Check, CheckItem
     from flaskr.domains.product.models import Product
     from flaskr.domains.table.models import Table
     from flaskr.domains.user.models import User
@@ -41,6 +42,8 @@ class Order(BaseModel):
     user: Mapped["User"] = relationship(back_populates="orders")
     table_id: Mapped[int] = mapped_foreign_key("tables.id")
     table: Mapped["Table"] = relationship(back_populates="orders")
+    check_id: Mapped[int] = mapped_foreign_key("checks.id")
+    check: Mapped["Check"] = relationship(back_populates="orders")
 
     # items are managed through this list; removed ones are deleted (delete-orphan)
     items: Mapped[list["OrderItem"]] = relationship(
@@ -81,7 +84,9 @@ class OrderItem(BaseModel):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     quantity: Mapped[int] = mapped_column(Integer, nullable=False)
-    unit_price: Mapped[float] = mapped_column(Float, nullable=False)  # price at order
+    unit_price: Mapped[Decimal] = mapped_column(  # price at order
+        Numeric(10, 2), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
@@ -102,6 +107,6 @@ class OrderItem(BaseModel):
             "product_id": self.product_id,
             "product_name": self.product.name if self.product else None,
             "quantity": self.quantity,
-            "unit_price": self.unit_price,
+            "unit_price": float(self.unit_price),
             "created_at": to_iso(self.created_at),
         }

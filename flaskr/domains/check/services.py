@@ -59,9 +59,10 @@ class CheckService(BaseService):
         check = self.repository.add(self.get_or_open_check(table))
         return check.serialize_detail
 
-    # called on order creation; the order's items become lines of the open check
+    # called on order creation; the order joins the open check, its items become lines
     def add_order(self, table: Table, order: Order) -> None:
         check = self.get_or_open_check(table)
+        order.check = check
         for order_item in order.items:
             check.items.append(
                 CheckItem(
@@ -75,14 +76,12 @@ class CheckService(BaseService):
     # an order of a paid or cancelled check must not change the closed receipt
     @staticmethod
     def ensure_order_check_open(order: Order) -> None:
-        for order_item in order.items:
-            for check_item in order_item.check_items:
-                if check_item.check.status != CheckStatus.OPEN:
-                    abort(
-                        409,
-                        description=f"Order {order.id} belongs to a "
-                        f"{check_item.check.status.value} check",
-                    )
+        if order.check.status != CheckStatus.OPEN:
+            abort(
+                409,
+                description=f"Order {order.id} belongs to a "
+                f"{order.check.status.value} check",
+            )
 
     def get_products(self, product_ids: List[int]) -> Dict[int, Product]:
         duplicates = sorted({pid for pid in product_ids if product_ids.count(pid) > 1})
@@ -147,7 +146,7 @@ class CheckService(BaseService):
             abort(409, description=f"Table {target.id} already has an open check")
 
         check.table = target
-        for order in {i.order_item.order for i in check.items if i.is_from_order}:
+        for order in check.orders:
             order.table = target
         source.set_status(TableStatus.AVAILABLE)
         target.set_status(TableStatus.OCCUPIED)
