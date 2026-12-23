@@ -27,3 +27,7 @@ memory_coverage/
 *.log
 *.bak
 *.tmp
+# Test coverage
+.coverage
+.coverage.*
+coverage.xml
